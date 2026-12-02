@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notera</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <!-- Splash Screen -->
+  <div id="splash" class="splash-screen" aria-hidden="true">
+    <img class="splash-logo" src="./assets/icons/notera-icon-256.png" alt="Notera" />
+    <div class="splash-title">Notera</div>
+    <div class="splash-tagline" id="splashTagline">Capture • Organize • Create</div>
+  </div>
+
+  <div class="app-frame">
+    <!-- Custom Frameless Titlebar -->
+    <header class="titlebar" id="titlebar">
+      <div class="titlebar-brand">
+        <img id="brandMark" src="./assets/icons/notera-mark-primary.svg" alt="Notera" />
+        <span>Notera</span>
+      </div>
+      <div class="titlebar-status">
+        <span id="titlebarSaveBadge" class="save-indicator hidden"></span>
+      </div>
+      <div class="titlebar-controls">
+        <button class="win-btn" id="btnWinMin" aria-label="Minimize">&#x2013;</button>
+        <button class="win-btn" id="btnWinMax" aria-label="Maximize">&#x25A1;</button>
+        <button class="win-btn close" id="btnWinClose" aria-label="Close">&#x2715;</button>
+      </div>
+    </header>
+
+    <div class="shell">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <nav class="sidebar-nav" id="primaryNav">
+          <button class="nav-item active" data-view="all">
+            <span class="nav-item-left">
+              <span>&#x1F4C1;</span>
+              <span class="nav-label" data-i18n="nav.allNotes">All Notes</span>
+            </span>
+            <span class="nav-badge" id="countAll">0</span>
+          </button>
+          <button class="nav-item" data-view="favorites">
+            <span class="nav-item-left">
+              <span>&#x2606;</span>
+              <span class="nav-label" data-i18n="nav.favorites">Favorites</span>
+            </span>
+            <span class="nav-badge" id="countFav">0</span>
+          </button>
+          <button class="nav-item" data-view="trash">
+            <span class="nav-item-left">
+              <span>&#x1F5D1;</span>
+              <span class="nav-label" data-i18n="nav.trash">Trash</span>
+            </span>
+            <span class="nav-badge" id="countTrash">0</span>
+          </button>
+        </nav>
+
+        <div class="tree-header">
+          <span data-i18n="nav.notebooks">Notebooks</span>
+          <button class="icon-btn" id="btnAddNotebook" title="New Notebook">+</button>
+        </div>
+
+        <div class="sidebar-scroll" id="notebooksTree"></div>
+
+        <div class="sidebar-footer">
+          <button class="nav-item" id="btnOpenWhatsNew">
+            <span class="nav-item-left">
+              <span>&#x2728;</span>
+              <span class="nav-label" data-i18n="nav.whatsNew">What's New</span>
+            </span>
+          </button>
+          <button class="nav-item" data-view="settings" id="btnOpenSettings">
+            <span class="nav-item-left">
+              <span>&#x2699;</span>
+              <span class="nav-label" data-i18n="nav.settings">Settings</span>
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <main class="workspace">
+        <div class="topbar">
+          <div class="search-box">
+            <span class="search-icon">&#x1F50D;</span>
+            <input type="search" id="searchInput" autocomplete="off" />
+            <span class="search-kbd">Ctrl+K</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="btn-secondary hidden" id="btnToggleCards" data-i18n="actions.backToGrid">Cards View</button>
+            <button class="btn-primary" id="btnNewNote">+ <span data-i18n="actions.newNote">New Note</span></button>
+          </div>
+        </div>
+
+        <div class="workspace-body mode-cards" id="workspaceBody">
+          <section class="cards-pane" id="cardsPane">
+            <div class="view-header">
+              <h1 class="view-title" id="viewTitle">All Notes</h1>
+            </div>
+            <div class="notes-grid" id="notesGrid">
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+            </div>
+          </section>
+
+          <section class="editor-pane" id="editorPane">
+            <div class="editor-toolbar">
+              <div class="editor-breadcrumb" id="editorBreadcrumb"></div>
+              <div class="editor-actions">
+                <span class="save-indicator" id="saveIndicator">Saved</span>
+                <button class="btn-secondary" id="btnFavPage">&#x2606;</button>
+                <button class="btn-secondary" id="btnTrashPage">&#x1F5D1;</button>
+              </div>
+            </div>
+            <div class="editor-scroll">
+              <input class="editor-title-input" id="editorTitle" type="text" />
+              <div class="editor-meta-line" id="editorMeta"></div>
+              <textarea class="editor-body-input" id="editorBody"></textarea>
+              <div class="bidi-preview">
+                <div class="bidi-preview-label" data-i18n="editor.bidiTitle">Auto-BiDi Paragraph Preview</div>
+                <div id="bidiPreviewContent"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Settings Pane -->
+        <section class="settings-pane hidden" id="settingsPane">
+          <h1 class="view-title" data-i18n="settings.title" style="margin-bottom:18px;">Settings</h1>
+
+          <div class="settings-card">
+            <h3 data-i18n="settings.appearance">Appearance & Language</h3>
+            <div class="settings-row">
+              <div>
+                <strong data-i18n="settings.theme">Theme</strong>
+                <div class="settings-desc" data-i18n="settings.themeDesc"></div>
+              </div>
+              <div class="segmented" id="themeSwitch">
+                <button data-theme-val="light" data-i18n="settings.light">Light</button>
+                <button data-theme-val="dark" data-i18n="settings.dark">Dark</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <strong data-i18n="settings.language">Language</strong>
+                <div class="settings-desc" data-i18n="settings.languageDesc"></div>
+              </div>
+              <div class="segmented" id="langSwitch">
+                <button data-lang-val="fa">فارسی</button>
+                <button data-lang-val="en">English</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3 data-i18n="settings.searchTitle">Offline Search Engine (SQLite FTS5)</h3>
+            <div class="settings-row">
+              <div class="settings-desc" data-i18n="settings.searchDesc"></div>
+              <button class="btn-secondary" id="btnRebuildIndex" data-i18n="actions.rebuildIndex">Rebuild Search Index</button>
+            </div>
+            <div class="progress-track hidden" id="indexProgressTrack">
+              <div class="progress-fill" id="indexProgressFill"></div>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3 data-i18n="settings.updatesTitle">Updates & Version</h3>
+            <div class="settings-row">
+              <div>
+                <strong data-i18n="settings.currentVersion">Current Version</strong>:
+                <span id="settingsVersionLabel">v0.1.0</span>
+                <div class="settings-desc" id="updaterStatusText"></div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn-secondary" id="btnSettingsWhatsNew" data-i18n="nav.whatsNew">What's New</button>
+                <button class="btn-primary" id="btnCheckUpdates" data-i18n="actions.checkUpdates">Check for Updates</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Root (Lazy-loaded Command Palette, Updater, What's New) -->
+  <div id="modalRoot"></div>
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

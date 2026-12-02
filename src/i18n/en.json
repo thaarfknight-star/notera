@@ -1,0 +1,81 @@
+{
+  "appName": "Notera",
+  "tagline": "Capture • Organize • Create",
+  "nav": {
+    "allNotes": "All Notes",
+    "favorites": "Favorites",
+    "trash": "Trash",
+    "notebooks": "Notebooks",
+    "settings": "Settings",
+    "whatsNew": "What's New"
+  },
+  "actions": {
+    "newNote": "New Note",
+    "newNotebook": "New Notebook",
+    "newSection": "New Section",
+    "newPage": "New Page",
+    "rename": "Rename",
+    "delete": "Delete",
+    "restore": "Restore",
+    "deleteForever": "Delete Permanently",
+    "favorite": "Favorite",
+    "backToGrid": "Cards View",
+    "close": "Close",
+    "checkUpdates": "Check for Updates",
+    "installUpdate": "Download & Install",
+    "restartNow": "Restart Notera",
+    "rebuildIndex": "Rebuild Search Index"
+  },
+  "search": {
+    "placeholder": "Search notes...",
+    "palettePlaceholder": "Type a command or search notes...",
+    "noResults": "No matching notes found."
+  },
+  "editor": {
+    "titlePlaceholder": "Note title...",
+    "bodyPlaceholder": "Start writing your lecture notes... (RTL/LTR is detected per paragraph)",
+    "saved": "Saved",
+    "saving": "Saving...",
+    "bidiTitle": "Auto-BiDi Paragraph Preview",
+    "emptyTitle": "Select or create a note to start writing."
+  },
+  "settings": {
+    "title": "Settings",
+    "appearance": "Appearance & Language",
+    "theme": "Theme",
+    "themeDesc": "Switch between crisp Paper Light and Midnight Dark.",
+    "light": "Light",
+    "dark": "Dark",
+    "language": "Language",
+    "languageDesc": "Full Persian (RTL + Jalali dates) and English UI.",
+    "searchTitle": "Offline Search Engine (SQLite FTS5)",
+    "searchDesc": "Rebuilds the full-text index on a background thread without freezing the UI.",
+    "updatesTitle": "Updates & Version",
+    "currentVersion": "Current Version",
+    "updaterNotConfigured": "Updater signing key is not configured yet.",
+    "upToDate": "You are on the latest version.",
+    "updateAvailable": "New update available",
+    "downloading": "Downloading update...",
+    "installedRestart": "Update installed. Restart Notera to apply."
+  },
+  "changelog": {
+    "title": "What's New in Notera",
+    "subtitle": "Changes included in this release"
+  },
+  "prompts": {
+    "notebookName": "Notebook name:",
+    "sectionName": "Section name:",
+    "renameItem": "New name:",
+    "confirmDelete": "Delete this item and its contents?"
+  },
+  "toasts": {
+    "notebookCreated": "Notebook created",
+    "sectionCreated": "Section created",
+    "pageCreated": "Note created",
+    "movedToTrash": "Moved to Trash",
+    "restored": "Restored from Trash",
+    "deleted": "Deleted",
+    "reordered": "Order saved",
+    "indexRebuilt": "Search index rebuilt"
+  }
+}
