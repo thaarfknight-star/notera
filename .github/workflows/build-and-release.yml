@@ -48,10 +48,18 @@ jobs:
         run: cargo test
 
       - name: Build Notera NSIS installer
+        shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx tauri build
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            Write-Host "TAURI_SIGNING_PRIVATE_KEY not set; building unsigned NSIS installer."
+            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          } else {
+            Write-Host "Signing updater artifacts with TAURI_SIGNING_PRIVATE_KEY."
+            npx tauri build
+          }
 
       - name: Prepare release manifest on main
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
