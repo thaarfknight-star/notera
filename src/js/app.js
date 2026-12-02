@@ -1,0 +1,663 @@
+import { invoke, listen, getAppWindow, isTauriRuntime } from "./api.js";
+import { loadLanguage, getLang, t, formatNumber } from "./i18n.js";
+import { formatDate } from "./jalali.js";
+import { detectDirection, renderBidiPreview } from "./bidi.js";
+import { attachDraggable } from "./dnd.js";
+import { state, loadInitialWorkspace, schedulePageAutosave, persistSettings } from "./state.js";
+
+const PALETTE_COLORS = ["#4169E1", "#24A89A", "#9B7BEA", "#E67E22", "#E04F5F"];
+
+const dom = {
+  splash: document.getElementById("splash"),
+  splashTagline: document.getElementById("splashTagline"),
+  titlebar: document.getElementById("titlebar"),
+  brandMark: document.getElementById("brandMark"),
+  btnWinMin: document.getElementById("btnWinMin"),
+  btnWinMax: document.getElementById("btnWinMax"),
+  btnWinClose: document.getElementById("btnWinClose"),
+  primaryNav: document.getElementById("primaryNav"),
+  notebooksTree: document.getElementById("notebooksTree"),
+  btnAddNotebook: document.getElementById("btnAddNotebook"),
+  btnOpenWhatsNew: document.getElementById("btnOpenWhatsNew"),
+  btnOpenSettings: document.getElementById("btnOpenSettings"),
+  btnSettingsWhatsNew: document.getElementById("btnSettingsWhatsNew"),
+  countAll: document.getElementById("countAll"),
+  countFav: document.getElementById("countFav"),
+  countTrash: document.getElementById("countTrash"),
+  searchInput: document.getElementById("searchInput"),
+  btnNewNote: document.getElementById("btnNewNote"),
+  btnToggleCards: document.getElementById("btnToggleCards"),
+  workspaceBody: document.getElementById("workspaceBody"),
+  settingsPane: document.getElementById("settingsPane"),
+  viewTitle: document.getElementById("viewTitle"),
+  notesGrid: document.getElementById("notesGrid"),
+  editorBreadcrumb: document.getElementById("editorBreadcrumb"),
+  saveIndicator: document.getElementById("saveIndicator"),
+  titlebarSaveBadge: document.getElementById("titlebarSaveBadge"),
+  btnFavPage: document.getElementById("btnFavPage"),
+  btnTrashPage: document.getElementById("btnTrashPage"),
+  editorTitle: document.getElementById("editorTitle"),
+  editorMeta: document.getElementById("editorMeta"),
+  editorBody: document.getElementById("editorBody"),
+  bidiPreviewContent: document.getElementById("bidiPreviewContent"),
+  themeSwitch: document.getElementById("themeSwitch"),
+  langSwitch: document.getElementById("langSwitch"),
+  btnRebuildIndex: document.getElementById("btnRebuildIndex"),
+  indexProgressTrack: document.getElementById("indexProgressTrack"),
+  indexProgressFill: document.getElementById("indexProgressFill"),
+  settingsVersionLabel: document.getElementById("settingsVersionLabel"),
+  updaterStatusText: document.getElementById("updaterStatusText"),
+  btnCheckUpdates: document.getElementById("btnCheckUpdates"),
+  toastContainer: document.getElementById("toastContainer"),
+};
+
+function showToast(message) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = message;
+  dom.toastContainer.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function applyTheme(theme) {
+  const safe = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", safe);
+  dom.brandMark.src =
+    safe === "dark"
+      ? "./assets/icons/notera-mark-dark.svg"
+      : "./assets/icons/notera-mark-primary.svg";
+  dom.themeSwitch.querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.themeVal === safe);
+  });
+}
+
+function syncLangButtons(lang) {
+  dom.langSwitch.querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.langVal === lang);
+  });
+  dom.searchInput.placeholder = t("search.placeholder");
+  dom.editorTitle.placeholder = t("editor.titlePlaceholder");
+  dom.editorBody.placeholder = t("editor.bodyPlaceholder");
+  dom.splashTagline.textContent = t("tagline");
+}
+
+function setupTitlebar() {
+  const win = getAppWindow();
+  dom.btnWinMin.addEventListener("click", () => win?.minimize());
+  dom.btnWinMax.addEventListener("click", () => win?.toggleMaximize());
+  dom.btnWinClose.addEventListener("click", () => win?.close());
+  dom.titlebar.addEventListener("dblclick", (e) => {
+    if (!e.target.closest(".titlebar-controls")) win?.toggleMaximize();
+  });
+}
+
+function renderCounts() {
+  const activePages = state.pages.filter((p) => !p.is_trashed);
+  dom.countAll.textContent = formatNumber(activePages.length);
+  dom.countFav.textContent = formatNumber(activePages.filter((p) => p.is_favorite).length);
+  dom.countTrash.textContent = formatNumber(state.pages.filter((p) => p.is_trashed).length);
+}
+
+function renderTree() {
+  dom.notebooksTree.innerHTML = "";
+  const frag = document.createDocumentFragment();
+
+  for (const nb of state.notebooks) {
+    const nbWrap = document.createElement("div");
+    nbWrap.className = "tree-node";
+    const isExpanded = state.expandedNotebooks.has(nb.id);
+
+    const row = document.createElement("div");
+    row.className = `tree-row ${state.activeView === "notebook" && state.activeNotebookId === nb.id ? "active" : ""}`;
+    row.innerHTML = `
+      <span class="tree-chevron">${isExpanded ? "▾" : "▸"}</span>
+      <span class="color-dot" style="background:${nb.color}"></span>
+      <span class="nav-label">${escapeHtml(nb.title)}</span>
+      <span class="tree-actions">
+        <button class="tree-action-btn" data-act="add-sec" title="${t("actions.newSection")}">+</button>
+        <button class="tree-action-btn" data-act="rename-nb" title="${t("actions.rename")}">✎</button>
+        <button class="tree-action-btn danger" data-act="del-nb" title="${t("actions.delete")}">×</button>
+      </span>
+    `;
+
+    attachDraggable(row, { type: "notebook", parentId: "root", id: nb.id }, handleReorder);
+
+    row.addEventListener("click", (e) => {
+      const act = e.target.closest("[data-act]")?.dataset.act;
+      if (act === "add-sec") return handleCreateSection(nb.id);
+      if (act === "rename-nb") return handleRenameNotebook(nb);
+      if (act === "del-nb") return handleDeleteNotebook(nb.id);
+
+      if (state.expandedNotebooks.has(nb.id)) state.expandedNotebooks.delete(nb.id);
+      else state.expandedNotebooks.add(nb.id);
+      setView("notebook", { notebookId: nb.id });
+    });
+
+    nbWrap.appendChild(row);
+
+    if (isExpanded) {
+      const secWrap = document.createElement("div");
+      secWrap.className = "tree-children";
+      const nbSections = state.sections.filter((s) => s.notebook_id === nb.id);
+
+      for (const sec of nbSections) {
+        const secExpanded = state.expandedSections.has(sec.id);
+        const secRow = document.createElement("div");
+        secRow.className = `tree-row ${state.activeView === "section" && state.activeSectionId === sec.id ? "active" : ""}`;
+        secRow.innerHTML = `
+          <span class="tree-chevron">${secExpanded ? "▾" : "▸"}</span>
+          <span class="color-dot" style="background:${sec.color}"></span>
+          <span class="nav-label">${escapeHtml(sec.title)}</span>
+          <span class="tree-actions">
+            <button class="tree-action-btn" data-act="add-page" title="${t("actions.newPage")}">+</button>
+            <button class="tree-action-btn" data-act="rename-sec" title="${t("actions.rename")}">✎</button>
+            <button class="tree-action-btn danger" data-act="del-sec" title="${t("actions.delete")}">×</button>
+          </span>
+        `;
+
+        attachDraggable(secRow, { type: "section", parentId: nb.id, id: sec.id }, handleReorder);
+
+        secRow.addEventListener("click", (e) => {
+          const act = e.target.closest("[data-act]")?.dataset.act;
+          if (act === "add-page") return handleCreatePage(sec.id);
+          if (act === "rename-sec") return handleRenameSection(sec);
+          if (act === "del-sec") return handleDeleteSection(sec.id);
+
+          if (state.expandedSections.has(sec.id)) state.expandedSections.delete(sec.id);
+          else state.expandedSections.add(sec.id);
+          setView("section", { notebookId: nb.id, sectionId: sec.id });
+        });
+
+        secWrap.appendChild(secRow);
+
+        if (secExpanded) {
+          const pagesWrap = document.createElement("div");
+          pagesWrap.className = "tree-children";
+          const secPages = state.pages.filter((p) => p.section_id === sec.id && !p.is_trashed);
+
+          for (const page of secPages) {
+            const pRow = document.createElement("div");
+            pRow.className = `tree-row ${state.activePageId === page.id ? "active" : ""}`;
+            pRow.innerHTML = `<span class="nav-label">📄 ${escapeHtml(page.title)}</span>`;
+            attachDraggable(pRow, { type: "page", parentId: sec.id, id: page.id }, handleReorder);
+            pRow.addEventListener("click", () => openPage(page.id));
+            pagesWrap.appendChild(pRow);
+          }
+          secWrap.appendChild(pagesWrap);
+        }
+      }
+      nbWrap.appendChild(secWrap);
+    }
+
+    frag.appendChild(nbWrap);
+  }
+
+  dom.notebooksTree.appendChild(frag);
+}
+
+function getVisiblePages() {
+  if (state.searchHits) {
+    const ids = new Set(state.searchHits.map((h) => h.page_id));
+    return state.pages.filter((p) => ids.has(p.id) && !p.is_trashed);
+  }
+  if (state.activeView === "trash") return state.pages.filter((p) => p.is_trashed);
+  if (state.activeView === "favorites") return state.pages.filter((p) => !p.is_trashed && p.is_favorite);
+  if (state.activeView === "section") {
+    return state.pages.filter((p) => !p.is_trashed && p.section_id === state.activeSectionId);
+  }
+  if (state.activeView === "notebook") {
+    const secIds = new Set(
+      state.sections.filter((s) => s.notebook_id === state.activeNotebookId).map((s) => s.id)
+    );
+    return state.pages.filter((p) => !p.is_trashed && secIds.has(p.section_id));
+  }
+  return state.pages.filter((p) => !p.is_trashed);
+}
+
+function renderCards() {
+  const pages = getVisiblePages();
+  const lang = getLang();
+
+  if (state.activeView === "all") dom.viewTitle.textContent = t("nav.allNotes");
+  else if (state.activeView === "favorites") dom.viewTitle.textContent = t("nav.favorites");
+  else if (state.activeView === "trash") dom.viewTitle.textContent = t("nav.trash");
+  else if (state.activeView === "notebook") {
+    dom.viewTitle.textContent =
+      state.notebooks.find((n) => n.id === state.activeNotebookId)?.title || t("nav.notebooks");
+  } else if (state.activeView === "section") {
+    dom.viewTitle.textContent =
+      state.sections.find((s) => s.id === state.activeSectionId)?.title || t("nav.allNotes");
+  }
+
+  if (!pages.length) {
+    dom.notesGrid.innerHTML = `<div class="empty-state">${t("search.noResults")}</div>`;
+    return;
+  }
+
+  dom.notesGrid.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  for (const page of pages) {
+    const sec = state.sections.find((s) => s.id === page.section_id);
+    const nb = sec ? state.notebooks.find((n) => n.id === sec.notebook_id) : null;
+    const card = document.createElement("article");
+    card.className = `note-card ${state.activePageId === page.id ? "active" : ""}`;
+    card.innerHTML = `
+      <div class="note-card-top">
+        <h2 class="note-card-title" dir="${detectDirection(page.title, lang === "fa" ? "rtl" : "ltr")}">${escapeHtml(page.title)}</h2>
+        <span>${page.is_favorite ? "★" : ""}</span>
+      </div>
+      <p class="note-card-excerpt" dir="${detectDirection(page.excerpt, lang === "fa" ? "rtl" : "ltr")}">${escapeHtml(page.excerpt || "...")}</p>
+      <div class="note-card-meta">
+        <span>🕒 ${formatDate(page.updated_at, lang)}</span>
+        ${nb ? `<span class="note-pill"><span class="color-dot" style="background:${nb.color}"></span>${escapeHtml(nb.title)}</span>` : ""}
+      </div>
+    `;
+    card.addEventListener("click", () => openPage(page.id));
+    frag.appendChild(card);
+  }
+  dom.notesGrid.appendChild(frag);
+}
+
+function renderEditor() {
+  const page = state.pages.find((p) => p.id === state.activePageId);
+  if (!page) {
+    dom.workspaceBody.classList.remove("mode-editor");
+    dom.workspaceBody.classList.add("mode-cards");
+    dom.btnToggleCards.classList.add("hidden");
+    return;
+  }
+
+  dom.workspaceBody.classList.remove("mode-cards");
+  dom.workspaceBody.classList.add("mode-editor");
+  dom.btnToggleCards.classList.remove("hidden");
+
+  const sec = state.sections.find((s) => s.id === page.section_id);
+  const nb = sec ? state.notebooks.find((n) => n.id === sec.notebook_id) : null;
+  dom.editorBreadcrumb.textContent = [nb?.title, sec?.title].filter(Boolean).join(" / ");
+  dom.editorTitle.value = page.title;
+  dom.editorBody.value = page.content;
+
+  const fallbackDir = getLang() === "fa" ? "rtl" : "ltr";
+  dom.editorTitle.dir = detectDirection(page.title, fallbackDir);
+  dom.editorBody.dir = detectDirection(page.content, fallbackDir);
+  dom.editorMeta.textContent = formatDate(page.updated_at, getLang());
+  dom.btnFavPage.textContent = page.is_favorite ? "★" : "☆";
+  dom.btnTrashPage.textContent = page.is_trashed ? t("actions.restore") : "🗑";
+  renderBidiPreview(dom.bidiPreviewContent, page.content, fallbackDir);
+}
+
+function setView(view, opts = {}) {
+  state.activeView = view;
+  if (opts.notebookId !== undefined) state.activeNotebookId = opts.notebookId;
+  if (opts.sectionId !== undefined) state.activeSectionId = opts.sectionId;
+
+  const isSettings = view === "settings";
+  dom.workspaceBody.classList.toggle("hidden", isSettings);
+  dom.settingsPane.classList.toggle("hidden", !isSettings);
+
+  document.querySelectorAll(".sidebar .nav-item[data-view]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === view);
+  });
+
+  renderAll();
+}
+
+function openPage(pageId) {
+  state.activePageId = pageId;
+  if (state.activeView === "settings") {
+    state.activeView = "all";
+    dom.workspaceBody.classList.remove("hidden");
+    dom.settingsPane.classList.add("hidden");
+  }
+  renderAll();
+}
+
+function renderAll() {
+  renderCounts();
+  renderTree();
+  renderCards();
+  renderEditor();
+}
+
+async function handleCreateNotebook() {
+  const title = window.prompt(t("prompts.notebookName"));
+  if (!title || !title.trim()) return;
+  const color = PALETTE_COLORS[state.notebooks.length % PALETTE_COLORS.length];
+  const nb = isTauriRuntime()
+    ? await invoke("create_notebook", { title: title.trim(), color })
+    : { id: crypto.randomUUID(), title: title.trim(), color, position: state.notebooks.length, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+  state.notebooks.push(nb);
+  state.expandedNotebooks.add(nb.id);
+  showToast(t("toasts.notebookCreated"));
+  renderAll();
+}
+
+async function handleRenameNotebook(nb) {
+  const title = window.prompt(t("prompts.renameItem"), nb.title);
+  if (!title || !title.trim()) return;
+  nb.title = title.trim();
+  if (isTauriRuntime()) await invoke("rename_notebook", { id: nb.id, title: nb.title, color: nb.color });
+  renderAll();
+}
+
+async function handleDeleteNotebook(id) {
+  if (!window.confirm(t("prompts.confirmDelete"))) return;
+  const removedSecIds = new Set(state.sections.filter((s) => s.notebook_id === id).map((s) => s.id));
+  state.notebooks = state.notebooks.filter((n) => n.id !== id);
+  state.sections = state.sections.filter((s) => s.notebook_id !== id);
+  state.pages = state.pages.filter((p) => !removedSecIds.has(p.section_id));
+  if (isTauriRuntime()) await invoke("delete_notebook", { id });
+  showToast(t("toasts.deleted"));
+  renderAll();
+}
+
+async function handleCreateSection(notebookId) {
+  const title = window.prompt(t("prompts.sectionName"));
+  if (!title || !title.trim()) return;
+  const color = PALETTE_COLORS[(state.sections.length + 1) % PALETTE_COLORS.length];
+  const sec = isTauriRuntime()
+    ? await invoke("create_section", { notebookId, title: title.trim(), color })
+    : { id: crypto.randomUUID(), notebook_id: notebookId, title: title.trim(), color, position: state.sections.length, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+  state.sections.push(sec);
+  state.expandedNotebooks.add(notebookId);
+  state.expandedSections.add(sec.id);
+  showToast(t("toasts.sectionCreated"));
+  renderAll();
+}
+
+async function handleRenameSection(sec) {
+  const title = window.prompt(t("prompts.renameItem"), sec.title);
+  if (!title || !title.trim()) return;
+  sec.title = title.trim();
+  if (isTauriRuntime()) await invoke("rename_section", { id: sec.id, title: sec.title });
+  renderAll();
+}
+
+async function handleDeleteSection(id) {
+  if (!window.confirm(t("prompts.confirmDelete"))) return;
+  state.sections = state.sections.filter((s) => s.id !== id);
+  state.pages = state.pages.filter((p) => p.section_id !== id);
+  if (isTauriRuntime()) await invoke("delete_section", { id });
+  showToast(t("toasts.deleted"));
+  renderAll();
+}
+
+async function handleCreatePage(explicitSectionId) {
+  let targetSecId = explicitSectionId || state.activeSectionId || state.sections[0]?.id;
+  if (!targetSecId) {
+    if (!state.notebooks[0]) {
+      const nb = isTauriRuntime()
+        ? await invoke("create_notebook", { title: "General", color: "#4169E1" })
+        : { id: crypto.randomUUID(), title: "General", color: "#4169E1", position: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      state.notebooks.push(nb);
+    }
+    const sec = isTauriRuntime()
+      ? await invoke("create_section", { notebookId: state.notebooks[0].id, title: "Notes", color: "#24A89A" })
+      : { id: crypto.randomUUID(), notebook_id: state.notebooks[0].id, title: "Notes", color: "#24A89A", position: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    state.sections.push(sec);
+    targetSecId = sec.id;
+  }
+
+  const defaultTitle = getLang() === "fa" ? "جزوه جدید" : "Untitled Note";
+  const page = isTauriRuntime()
+    ? await invoke("create_page", { sectionId: targetSecId, title: defaultTitle, content: "" })
+    : {
+        id: crypto.randomUUID(),
+        section_id: targetSecId,
+        title: defaultTitle,
+        content: "",
+        excerpt: "",
+        is_favorite: false,
+        is_trashed: false,
+        position: state.pages.length,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+  state.pages.push(page);
+  state.expandedSections.add(targetSecId);
+  showToast(t("toasts.pageCreated"));
+  openPage(page.id);
+  dom.editorTitle.focus();
+  dom.editorTitle.select();
+}
+
+async function handleReorder(type, parentId, draggedId, targetId) {
+  const moveInList = (arr) => {
+    const from = arr.findIndex((x) => x.id === draggedId);
+    const to = arr.findIndex((x) => x.id === targetId);
+    if (from === -1 || to === -1) return arr;
+    const [item] = arr.splice(from, 1);
+    arr.splice(to, 0, item);
+    return arr;
+  };
+
+  if (type === "notebook") {
+    moveInList(state.notebooks);
+    if (isTauriRuntime()) {
+      await invoke("reorder_notebooks", { orderedIds: state.notebooks.map((n) => n.id) });
+    }
+  } else if (type === "section") {
+    const subset = state.sections.filter((s) => s.notebook_id === parentId);
+    moveInList(subset);
+    const others = state.sections.filter((s) => s.notebook_id !== parentId);
+    state.sections = [...others, ...subset];
+    if (isTauriRuntime()) {
+      await invoke("reorder_sections", { notebookId: parentId, orderedIds: subset.map((s) => s.id) });
+    }
+  } else if (type === "page") {
+    const subset = state.pages.filter((p) => p.section_id === parentId && !p.is_trashed);
+    moveInList(subset);
+    const others = state.pages.filter((p) => p.section_id !== parentId || p.is_trashed);
+    state.pages = [...others, ...subset];
+    if (isTauriRuntime()) {
+      await invoke("reorder_pages", { sectionId: parentId, orderedIds: subset.map((p) => p.id) });
+    }
+  }
+
+  showToast(t("toasts.reordered"));
+  renderAll();
+}
+
+async function openWhatsNew() {
+  const mod = await import("./changelog.js");
+  mod.openChangelogModal({ version: state.appVersion });
+}
+
+async function openPalette() {
+  const mod = await import("./palette.js");
+  mod.openCommandPalette({
+    pages: state.pages,
+    actions: [
+      { id: "new-note", label: `+ ${t("actions.newNote")}`, hint: "Ctrl+N" },
+      { id: "toggle-theme", label: t("settings.theme"), hint: state.settings.theme },
+      { id: "open-settings", label: t("nav.settings"), hint: "" },
+      { id: "whats-new", label: t("nav.whatsNew"), hint: `v${state.appVersion}` },
+    ],
+    onSelectPage: (id) => openPage(id),
+    onRunAction: (actionId) => {
+      if (actionId === "new-note") handleCreatePage();
+      else if (actionId === "toggle-theme") {
+        state.settings.theme = state.settings.theme === "dark" ? "light" : "dark";
+        applyTheme(state.settings.theme);
+        persistSettings();
+      } else if (actionId === "open-settings") setView("settings");
+      else if (actionId === "whats-new") openWhatsNew();
+    },
+  });
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+async function init() {
+  setupTitlebar();
+  applyTheme(state.settings.theme);
+  await loadLanguage(state.settings.language);
+  syncLangButtons(state.settings.language);
+
+  await loadInitialWorkspace();
+  applyTheme(state.settings.theme);
+  await loadLanguage(state.settings.language);
+  syncLangButtons(state.settings.language);
+
+  dom.settingsVersionLabel.textContent = `v${formatNumber(state.appVersion)}`;
+  renderAll();
+
+  // Hide splash smoothly once workspace is ready
+  requestAnimationFrame(() => dom.splash.classList.add("hidden"));
+
+  // Auto-open bilingual "What's New" once per version upgrade
+  if (state.settings.last_seen_version !== state.appVersion) {
+    state.settings.last_seen_version = state.appVersion;
+    persistSettings();
+    openWhatsNew();
+  }
+
+  // Query updater status
+  if (isTauriRuntime()) {
+    try {
+      const status = await invoke("get_updater_status");
+      dom.updaterStatusText.textContent = status.configured
+        ? t("settings.upToDate")
+        : t("settings.updaterNotConfigured");
+    } catch {
+      dom.updaterStatusText.textContent = t("settings.updaterNotConfigured");
+    }
+  }
+
+  // Primary nav listeners
+  dom.primaryNav.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.activePageId = null;
+      setView(btn.dataset.view);
+    });
+  });
+
+  dom.btnOpenSettings.addEventListener("click", () => setView("settings"));
+  dom.btnOpenWhatsNew.addEventListener("click", openWhatsNew);
+  dom.btnSettingsWhatsNew.addEventListener("click", openWhatsNew);
+  dom.btnAddNotebook.addEventListener("click", handleCreateNotebook);
+  dom.btnNewNote.addEventListener("click", () => handleCreatePage());
+  dom.btnToggleCards.addEventListener("click", () => {
+    state.activePageId = null;
+    renderAll();
+  });
+
+  // Editor autosave + auto-BiDi
+  const onEditorInput = () => {
+    if (!state.activePageId) return;
+    const fallbackDir = getLang() === "fa" ? "rtl" : "ltr";
+    dom.editorTitle.dir = detectDirection(dom.editorTitle.value, fallbackDir);
+    dom.editorBody.dir = detectDirection(dom.editorBody.value, fallbackDir);
+    renderBidiPreview(dom.bidiPreviewContent, dom.editorBody.value, fallbackDir);
+
+    schedulePageAutosave(state.activePageId, dom.editorTitle.value, dom.editorBody.value, (status) => {
+      const text = status === "saving" ? t("editor.saving") : t("editor.saved");
+      dom.saveIndicator.textContent = text;
+      dom.saveIndicator.classList.toggle("saving", status === "saving");
+      dom.titlebarSaveBadge.textContent = text;
+      dom.titlebarSaveBadge.classList.remove("hidden");
+      renderCards();
+      renderTree();
+    });
+  };
+  dom.editorTitle.addEventListener("input", onEditorInput);
+  dom.editorBody.addEventListener("input", onEditorInput);
+
+  dom.btnFavPage.addEventListener("click", async () => {
+    const page = state.pages.find((p) => p.id === state.activePageId);
+    if (!page) return;
+    page.is_favorite = !page.is_favorite;
+    if (isTauriRuntime()) await invoke("toggle_favorite", { id: page.id, isFavorite: page.is_favorite });
+    renderAll();
+  });
+
+  dom.btnTrashPage.addEventListener("click", async () => {
+    const page = state.pages.find((p) => p.id === state.activePageId);
+    if (!page) return;
+    page.is_trashed = !page.is_trashed;
+    if (isTauriRuntime()) await invoke("set_trashed", { id: page.id, isTrashed: page.is_trashed });
+    showToast(page.is_trashed ? t("toasts.movedToTrash") : t("toasts.restored"));
+    state.activePageId = null;
+    renderAll();
+  });
+
+  // Live FTS5 search
+  let searchDebounce = null;
+  dom.searchInput.addEventListener("input", () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(async () => {
+      const q = dom.searchInput.value.trim();
+      state.searchQuery = q;
+      if (!q) {
+        state.searchHits = null;
+      } else if (isTauriRuntime()) {
+        state.searchHits = await invoke("search_pages", { query: q });
+      } else {
+        state.searchHits = state.pages
+          .filter((p) => p.title.toLowerCase().includes(q.toLowerCase()) || p.content.toLowerCase().includes(q.toLowerCase()))
+          .map((p) => ({ page_id: p.id }));
+      }
+      renderCards();
+    }, 150);
+  });
+
+  // Theme & Language settings
+  dom.themeSwitch.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      state.settings.theme = btn.dataset.themeVal;
+      applyTheme(state.settings.theme);
+      await persistSettings();
+    });
+  });
+
+  dom.langSwitch.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      state.settings.language = btn.dataset.langVal;
+      await loadLanguage(state.settings.language);
+      syncLangButtons(state.settings.language);
+      await persistSettings();
+      renderAll();
+    });
+  });
+
+  // Background FTS5 rebuild with progress event
+  await listen("notera://index-progress", (event) => {
+    const { indexed, total, done } = event.payload || {};
+    dom.indexProgressTrack.classList.remove("hidden");
+    const pct = total > 0 ? Math.round((indexed / total) * 100) : 100;
+    dom.indexProgressFill.style.width = `${pct}%`;
+    if (done) {
+      setTimeout(() => dom.indexProgressTrack.classList.add("hidden"), 700);
+      showToast(t("toasts.indexRebuilt"));
+    }
+  });
+
+  dom.btnRebuildIndex.addEventListener("click", async () => {
+    if (isTauriRuntime()) await invoke("rebuild_search_index");
+    else showToast(t("toasts.indexRebuilt"));
+  });
+
+  // Lazy-loaded Updater
+  dom.btnCheckUpdates.addEventListener("click", async () => {
+    const mod = await import("./updater.js");
+    await mod.openUpdaterFlow(showToast);
+  });
+
+  // Global keyboard shortcuts (Ctrl+K Command Palette, Ctrl+N New Note)
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      openPalette();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      handleCreatePage();
+    }
+  });
+}
+
+init();

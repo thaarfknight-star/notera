@@ -1,0 +1,81 @@
+{
+  "appName": "Notera",
+  "tagline": "ثبت کن • منظم کن • بساز",
+  "nav": {
+    "allNotes": "همه جزوه‌ها",
+    "favorites": "علاقه‌مندی‌ها",
+    "trash": "سطل زباله",
+    "notebooks": "دفترچه‌ها",
+    "settings": "تنظیمات",
+    "whatsNew": "تغییرات نسخه"
+  },
+  "actions": {
+    "newNote": "یادداشت جدید",
+    "newNotebook": "دفترچه جدید",
+    "newSection": "بخش جدید",
+    "newPage": "صفحه جدید",
+    "rename": "تغییر نام",
+    "delete": "حذف",
+    "restore": "بازیابی",
+    "deleteForever": "حذف دائمی",
+    "favorite": "نشان‌گذاری",
+    "backToGrid": "نمای کارت‌ها",
+    "close": "بستن",
+    "checkUpdates": "بررسی به‌روزرسانی",
+    "installUpdate": "دانلود و نصب",
+    "restartNow": "راه‌اندازی مجدد",
+    "rebuildIndex": "بازسازی ایندکس جستجو"
+  },
+  "search": {
+    "placeholder": "جستجو در جزوه‌ها...",
+    "palettePlaceholder": "جستجوی سریع جزوه یا دستور...",
+    "noResults": "موردی پیدا نشد."
+  },
+  "editor": {
+    "titlePlaceholder": "عنوان جزوه...",
+    "bodyPlaceholder": "شروع به نوشتن جزوه کنید... (تشخیص راست‌به‌چپ و چپ‌به‌راست به‌صورت خودکار برای هر پاراگراف انجام می‌شود)",
+    "saved": "ذخیره شد",
+    "saving": "در حال ذخیره...",
+    "bidiTitle": "پیش‌نمایش خودکار دوجهته (RTL/LTR)",
+    "emptyTitle": "یک جزوه انتخاب کنید یا یادداشت جدید بسازید."
+  },
+  "settings": {
+    "title": "تنظیمات",
+    "appearance": "ظاهر و زبان",
+    "theme": "پوسته برنامه",
+    "themeDesc": "جابه‌جایی بین حالت روشن کاغذی و حالت تاریک نیمه‌شب.",
+    "light": "روشن",
+    "dark": "تاریک",
+    "language": "زبان رابط کاربری",
+    "languageDesc": "پشتیبانی کامل فارسی (راست‌چین + تقویم شمسی) و انگلیسی.",
+    "searchTitle": "موتور جستجوی آفلاین (SQLite FTS5)",
+    "searchDesc": "بازسازی ایندکس جستجو در پس‌زمینه بدون قفل شدن رابط کاربری.",
+    "updatesTitle": "به‌روزرسانی و نسخه برنامه",
+    "currentVersion": "نسخه فعلی",
+    "updaterNotConfigured": "کلید امضای آپدیتر هنوز تنظیم نشده است.",
+    "upToDate": "شما از آخرین نسخه استفاده می‌کنید.",
+    "updateAvailable": "نسخه جدید آماده است",
+    "downloading": "در حال دانلود نسخه جدید...",
+    "installedRestart": "آپدیت نصب شد. برای اعمال، برنامه را مجدداً اجرا کنید."
+  },
+  "changelog": {
+    "title": "تغییرات نسخه جدید Notera",
+    "subtitle": "خلاصه تغییرات اعمال‌شده در این نسخه"
+  },
+  "prompts": {
+    "notebookName": "نام دفترچه:",
+    "sectionName": "نام بخش:",
+    "renameItem": "نام جدید:",
+    "confirmDelete": "آیا از حذف این مورد و زیرمجموعه‌های آن مطمئن هستید؟"
+  },
+  "toasts": {
+    "notebookCreated": "دفترچه ساخته شد",
+    "sectionCreated": "بخش جدید ساخته شد",
+    "pageCreated": "یادداشت جدید ساخته شد",
+    "movedToTrash": "به سطل زباله منتقل شد",
+    "restored": "از سطل زباله بازیابی شد",
+    "deleted": "حذف شد",
+    "reordered": "چیدمان جدید ذخیره شد",
+    "indexRebuilt": "ایندکس جستجو بازسازی شد"
+  }
+}

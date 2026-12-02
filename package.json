@@ -1,0 +1,15 @@
+{
+  "name": "notera",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Notera \u2014 Fast, offline-first OneNote-like lecture notes app built with Rust, Tauri v2, and plain ES modules.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0"
+  },
+  "type": "module"
+}
