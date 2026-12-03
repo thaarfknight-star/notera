@@ -67,6 +67,7 @@ jobs:
         shell: bash
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          export RELEASE_VERSION="$VERSION"
           echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
           python .github/scripts/publish.py
 
