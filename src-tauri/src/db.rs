@@ -162,6 +162,28 @@ impl Database {
                 .map_err(|e| format!("commit migration v2 failed: {e}"))?;
         }
 
+        if current_version < 3 {
+            let tx = self
+                .conn
+                .transaction()
+                .map_err(|e| format!("migration v3 tx failed: {e}"))?;
+
+            tx.execute_batch(
+                "ALTER TABLE pages ADD COLUMN ink_json TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE pages ADD COLUMN printout_json TEXT NOT NULL DEFAULT '';",
+            )
+            .map_err(|e| format!("migration v3 failed: {e}"))?;
+
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (3, ?1)",
+                params![now_iso()],
+            )
+            .map_err(|e| format!("record migration v3 failed: {e}"))?;
+
+            tx.commit()
+                .map_err(|e| format!("commit migration v3 failed: {e}"))?;
+        }
+
         Ok(())
     }
 
@@ -285,7 +307,7 @@ impl Database {
         let mut page_stmt = self
             .conn
             .prepare(
-                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at
+                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at, ink_json, printout_json
                  FROM pages ORDER BY section_id ASC, position ASC, updated_at DESC",
             )
             .map_err(|e| format!("prepare pages failed: {e}"))?;
@@ -304,6 +326,8 @@ impl Database {
                     is_favorite: row.get::<_, i64>(6)? != 0,
                     is_trashed: row.get::<_, i64>(7)? != 0,
                     position: row.get(8)?,
+                    ink_json: row.get(11)?,
+                    printout_json: row.get(12)?,
                     created_at: row.get(9)?,
                     updated_at: row.get(10)?,
                 })
@@ -341,7 +365,7 @@ impl Database {
         }
         self.conn
             .query_row(
-                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at
+                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at, ink_json, printout_json
                  FROM pages WHERE id = ?1",
                 params![page_id],
                 |row| {
@@ -356,6 +380,8 @@ impl Database {
                         is_favorite: row.get::<_, i64>(6)? != 0,
                         is_trashed: row.get::<_, i64>(7)? != 0,
                         position: row.get(8)?,
+                        ink_json: row.get(11)?,
+                        printout_json: row.get(12)?,
                         created_at: row.get(9)?,
                         updated_at: row.get(10)?,
                     })
@@ -666,6 +692,8 @@ impl Database {
             content_html: content_html.to_string(),
             excerpt,
             tags: Vec::new(),
+            ink_json: String::new(),
+            printout_json: String::new(),
             is_favorite: false,
             is_trashed: false,
             position: next_pos,
@@ -709,6 +737,22 @@ impl Database {
 
         tx.commit()
             .map_err(|e| format!("commit update page failed: {e}"))?;
+        Ok(now)
+    }
+
+    pub fn save_page_annotations(
+        &mut self,
+        page_id: &str,
+        ink_json: &str,
+        printout_json: &str,
+    ) -> Result<String, String> {
+        let now = now_iso();
+        self.conn
+            .execute(
+                "UPDATE pages SET ink_json = ?1, printout_json = ?2, updated_at = ?3 WHERE id = ?4",
+                params![ink_json, printout_json, now, page_id],
+            )
+            .map_err(|e| format!("save annotations failed: {e}"))?;
         Ok(now)
     }
 

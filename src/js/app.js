@@ -4,6 +4,7 @@ import { formatDate } from "./jalali.js";
 import { detectDirection } from "./bidi.js";
 import { attachDraggable } from "./dnd.js";
 import { RichEditor } from "./editor.js";
+import { InkAnnotationLayer } from "./ink.js";
 import { state, loadInitialWorkspace, schedulePageAutosave, persistSettings } from "./state.js";
 
 const PALETTE_COLORS = ["#4169E1", "#24A89A", "#9B7BEA", "#E67E22", "#E04F5F"];
@@ -47,6 +48,12 @@ const dom = {
   editorTagInput: document.getElementById("editorTagInput"),
   richToolbar: document.getElementById("richToolbar"),
   editorSurface: document.getElementById("editorSurface"),
+  inkToolbar: document.getElementById("inkToolbar"),
+  inkCanvas: document.getElementById("inkCanvas"),
+  printoutContainer: document.getElementById("printoutContainer"),
+  btnPdfPrintout: document.getElementById("btnPdfPrintout"),
+  btnToggleInk: document.getElementById("btnToggleInk"),
+  btnPrintPreview: document.getElementById("btnPrintPreview"),
   themeSwitch: document.getElementById("themeSwitch"),
   langSwitch: document.getElementById("langSwitch"),
   btnRebuildIndex: document.getElementById("btnRebuildIndex"),
@@ -59,6 +66,7 @@ const dom = {
 };
 
 let richEditor = null;
+let inkLayer = null;
 
 function showToast(message) {
   const el = document.createElement("div");
@@ -359,6 +367,7 @@ function renderEditor() {
     dom.editorTitle.value = page.title;
     dom.editorTitle.dir = detectDirection(page.title, getLang() === "fa" ? "rtl" : "ltr");
     richEditor.load(page.content_html, page.content);
+    inkLayer?.load(page.ink_json || "", page.printout_json || "");
   }
 }
 
@@ -610,6 +619,19 @@ async function init() {
   await loadLanguage(state.settings.language);
   syncLangButtons(state.settings.language);
 
+  inkLayer = new InkAnnotationLayer(dom.inkCanvas, dom.inkToolbar, dom.printoutContainer, async (inkJson, printoutJson) => {
+    if (!state.activePageId) return;
+    const pg = state.pages.find((p) => p.id === state.activePageId);
+    if (pg) {
+      pg.ink_json = inkJson;
+      pg.printout_json = printoutJson;
+    }
+    if (isTauriRuntime()) {
+      await invoke("save_page_annotations", { pageId: state.activePageId, inkJson, printoutJson });
+    }
+    onAutosaveStatus("saved");
+  });
+
   richEditor = new RichEditor(dom.editorSurface, dom.richToolbar, ({ html, text }) => {
     if (!state.activePageId) return;
     schedulePageAutosave(state.activePageId, dom.editorTitle.value, text, html, onAutosaveStatus);
@@ -668,6 +690,29 @@ async function init() {
     } catch (err) {
       showToast(String(err));
     }
+  });
+  dom.btnToggleInk.addEventListener("click", () => {
+    inkLayer.setActive(!inkLayer.active);
+    dom.btnToggleInk.classList.toggle("active", inkLayer.active);
+  });
+  dom.btnPdfPrintout.addEventListener("click", async () => {
+    if (!state.activePageId || !isTauriRuntime()) return;
+    try {
+      const payload = await invoke("pick_pdf_printout_dialog");
+      if (payload) {
+        inkLayer.setPrintout(payload);
+        inkLayer.setActive(true);
+        showToast(getLang() === "fa" ? `پس‌زمینه PDF اضافه شد (${payload.page_count} صفحه)` : `PDF printout attached (${payload.page_count} pages)`);
+      }
+    } catch (err) {
+      showToast(String(err));
+    }
+  });
+  dom.btnPrintPreview.addEventListener("click", async () => {
+    const page = state.pages.find((p) => p.id === state.activePageId);
+    if (!page) return;
+    const mod = await import("./print_preview.js");
+    mod.openPrintPreviewModal({ page, inkCanvas: dom.inkCanvas });
   });
   dom.btnExportPage.addEventListener("click", async () => {
     if (!state.activePageId) return;
@@ -807,6 +852,9 @@ async function init() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       openPalette();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p" && state.activePageId) {
+      e.preventDefault();
+      dom.btnPrintPreview.click();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
       e.preventDefault();
       handleCreatePage();

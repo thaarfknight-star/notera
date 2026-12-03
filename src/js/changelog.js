@@ -3,6 +3,23 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.4.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "PDF Printout mode: attach multi-page PDF documents as clean annotation backgrounds inside any note.",
+      "Vector Ink Annotation engine: smooth Pen, translucent Highlighter, Eraser, color swatches, stroke width, and Undo/Clear persisted in SQLite v3.",
+      "Print Dialog with live paper preview (Ctrl+P), header/date & ink toggles, and clean print layout.",
+      "Configured real Tauri v2 Ed25519 minisign public key and fixed updater verifying/installed progress state."
+    ],
+    fa: [
+      "حالت PDF Printout: افزودن صفحات فایل PDF به عنوان پس‌زمینه برای حاشیه‌نویسی مستقیم روی جزوه‌ها.",
+      "ابزارهای حاشیه‌نویسی قلم (Ink): قلم روان، هایلایتر شفاف، پاک‌کن، انتخاب رنگ و ضخامت با ذخیره برداری در SQLite نسخه ۳.",
+      "پنجره چاپ با پیش‌نمایش زنده (Ctrl+P)، امکان فعال/غیرفعال کردن سربرگ و لایه قلم و استایل استاندارد چاپ.",
+      "تنظیم کلید عمومی واقعی امضای دیجیتال آپدیتر Tauri v2 و رفع نمایش اشتباه وضعیت نصب قبل از تأیید امضا."
+    ]
+  },
+  {
     version: "0.3.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",

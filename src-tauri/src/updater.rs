@@ -86,7 +86,7 @@ pub async fn download_and_install_update(
 
     let mut downloaded: u64 = 0;
     let progress_app = app.clone();
-    let finish_app = app.clone();
+    let verify_app = app.clone();
 
     update
         .download_and_install(
@@ -94,7 +94,7 @@ pub async fn download_and_install_update(
                 downloaded += chunk_length as u64;
                 let percent = content_length
                     .filter(|t| *t > 0)
-                    .map(|t| ((downloaded as f64 / t as f64) * 100.0).min(100.0))
+                    .map(|t| ((downloaded as f64 / t as f64) * 95.0).min(95.0))
                     .unwrap_or(0.0);
                 let _ = progress_app.emit(
                     "notera://updater-progress",
@@ -107,19 +107,31 @@ pub async fn download_and_install_update(
                 );
             },
             move || {
-                let _ = finish_app.emit(
+                let _ = verify_app.emit(
                     "notera://updater-progress",
                     UpdateProgressPayload {
                         downloaded,
                         total: Some(downloaded),
-                        percent: 100.0,
-                        stage: "installed".to_string(),
+                        percent: 98.0,
+                        stage: "verifying".to_string(),
                     },
                 );
             },
         )
         .await
-        .map_err(|e| format!("Download and install failed: {e}"))
+        .map_err(|e| format!("Download and install failed: {e}"))?;
+
+    // Only emit "installed" AFTER signature verification & installation succeeded!
+    let _ = app.emit(
+        "notera://updater-progress",
+        UpdateProgressPayload {
+            downloaded: 100,
+            total: Some(100),
+            percent: 100.0,
+            stage: "installed".to_string(),
+        },
+    );
+    Ok(())
 }
 
 #[tauri::command]
