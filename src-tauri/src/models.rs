@@ -27,7 +27,11 @@ pub struct Page {
     pub section_id: String,
     pub title: String,
     pub content: String,
+    #[serde(default)]
+    pub content_html: String,
     pub excerpt: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub is_favorite: bool,
     pub is_trashed: bool,
     pub position: i64,
@@ -36,10 +40,17 @@ pub struct Page {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TagInfo {
+    pub name: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkspaceSnapshot {
     pub notebooks: Vec<Notebook>,
     pub sections: Vec<Section>,
     pub pages: Vec<Page>,
+    pub tags: Vec<TagInfo>,
     pub settings: AppSettings,
     pub app_version: String,
 }

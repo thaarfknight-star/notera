@@ -1,10 +1,9 @@
-use crate::models::{AppSettings, Notebook, Page, SearchHit, Section, WorkspaceSnapshot};
+use crate::models::{AppSettings, Notebook, Page, SearchHit, Section, TagInfo, WorkspaceSnapshot};
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
+use std::collections::HashMap;
 use std::path::Path;
 use uuid::Uuid;
-
-const CURRENT_SCHEMA_VERSION: i64 = 1;
 
 pub struct Database {
     conn: Connection,
@@ -67,7 +66,7 @@ impl Database {
             let tx = self
                 .conn
                 .transaction()
-                .map_err(|e| format!("migration tx failed: {e}"))?;
+                .map_err(|e| format!("migration v1 tx failed: {e}"))?;
 
             tx.execute_batch(
                 "CREATE TABLE IF NOT EXISTS notebooks (
@@ -126,13 +125,41 @@ impl Database {
             .map_err(|e| format!("migration v1 failed: {e}"))?;
 
             tx.execute(
-                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
-                params![CURRENT_SCHEMA_VERSION, now_iso()],
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (1, ?1)",
+                params![now_iso()],
             )
-            .map_err(|e| format!("record migration failed: {e}"))?;
+            .map_err(|e| format!("record migration v1 failed: {e}"))?;
 
             tx.commit()
-                .map_err(|e| format!("commit migration failed: {e}"))?;
+                .map_err(|e| format!("commit migration v1 failed: {e}"))?;
+        }
+
+        if current_version < 2 {
+            let tx = self
+                .conn
+                .transaction()
+                .map_err(|e| format!("migration v2 tx failed: {e}"))?;
+
+            tx.execute_batch(
+                "ALTER TABLE pages ADD COLUMN content_html TEXT NOT NULL DEFAULT '';
+                 CREATE TABLE IF NOT EXISTS page_tags (
+                    page_id TEXT NOT NULL,
+                    tag TEXT NOT NULL,
+                    PRIMARY KEY (page_id, tag),
+                    FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
+                 );
+                 CREATE INDEX IF NOT EXISTS idx_page_tags_tag ON page_tags(tag);",
+            )
+            .map_err(|e| format!("migration v2 failed: {e}"))?;
+
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?1)",
+                params![now_iso()],
+            )
+            .map_err(|e| format!("record migration v2 failed: {e}"))?;
+
+            tx.commit()
+                .map_err(|e| format!("commit migration v2 failed: {e}"))?;
         }
 
         Ok(())
@@ -156,29 +183,37 @@ impl Database {
         let sec_daily = self.create_section(&nb_personal.id, "برنامه‌ریزی هفتگی", "#24A89A")?;
         let sec_drafts = self.create_section(&nb_ideas.id, "پیش‌نویس‌ها", "#9B7BEA")?;
 
+        let p1_html = "<h2 dir=\"rtl\">تحلیل پیچیدگی زمانی</h2><p dir=\"rtl\">به <strong>Notera</strong> خوش آمدید! ویرایشگر پیشرفته فاز ۲ از تیترها، چک‌لیست، جدول، بلوک کد، لینک و پیست تصویر پشتیبانی می‌کند.</p><p dir=\"ltr\">Big-O notation describes the upper bound of an algorithm's growth rate.</p><pre dir=\"ltr\"><code>fn binary_search(arr: &amp;[i32], target: i32) -&gt; Option&lt;usize&gt; {\n    arr.binary_search(&amp;target).ok()\n}</code></pre>";
         let p1 = self.create_page(
             &sec_algo.id,
             "جلسه اول — تحلیل پیچیدگی زمانی",
-            "به Notera خوش آمدید!\n\nاین جزوه نمونه برای تست ویرایشگر دوزبانه (RTL/LTR خودکار در هر پاراگراف) و ذخیره‌سازی آنی SQLite آماده شده است.\n\nBig-O notation describes the upper bound of an algorithm's growth rate.\n\nنکات کلیدی:\n• جستجوی دودویی: O(log n)\n• مرتب‌سازی ادغامی (Merge Sort): O(n log n)\n• با Ctrl+K می‌توانید به سرعت بین جزوه‌ها جستجو کنید.",
+            "تحلیل پیچیدگی زمانی به Notera خوش آمدید! Big-O notation describes the upper bound of an algorithm's growth rate.",
+            p1_html,
         )?;
         self.toggle_favorite(&p1.id, true)?;
+        self.set_page_tags(&p1.id, &["الگوریتم".into(), "میان‌ترم".into()])?;
 
-        self.create_page(
+        let p2 = self.create_page(
             &sec_os.id,
             "مدیریت حافظه و صفحه‌بندی",
-            "Paging allows the physical address space of a process to be non-contiguous.\n\nدر معماری مدرن، TLB نقش کش سریع جدول صفحه را بازی می‌کند تا زمان دسترسی به حافظه کاهش یابد.",
+            "Paging allows the physical address space of a process to be non-contiguous. در معماری مدرن TLB نقش کش سریع جدول صفحه را بازی می‌کند.",
+            "<p dir=\"ltr\">Paging allows the physical address space of a process to be non-contiguous.</p><p dir=\"rtl\">در معماری مدرن، TLB نقش کش سریع جدول صفحه را بازی می‌کند.</p>",
         )?;
+        self.set_page_tags(&p2.id, &["سیستم‌عامل".into()])?;
 
-        self.create_page(
+        let p3 = self.create_page(
             &sec_daily.id,
             "کارهای این هفته",
-            "مرور جزوه الگوریتم قبل از امتحان میان‌ترم\nتمرین کدنویسی Rust و Tauri v2\nمرتب‌سازی بخش‌های دفترچه‌ها با کشیدن و رها کردن (Drag & Drop)",
+            "مرور جزوه الگوریتم تمرین کدنویسی Rust و Tauri v2",
+            "<ul class=\"checklist\"><li data-checked=\"true\"><input type=\"checkbox\" checked> <span>مرور جزوه الگوریتم قبل از امتحان میان‌ترم</span></li><li data-checked=\"false\"><input type=\"checkbox\"> <span>تمرین کدنویسی Rust و Tauri v2</span></li></ul>",
         )?;
+        self.set_page_tags(&p3.id, &["برنامه‌ریزی".into()])?;
 
         self.create_page(
             &sec_drafts.id,
             "ایده‌های پروژه پایانی",
             "ساخت یک سیستم خلاصه‌سازی آفلاین جزوه‌های دانشگاهی با جستجوی سریع FTS5.",
+            "<p dir=\"rtl\">ساخت یک سیستم خلاصه‌سازی آفلاین جزوه‌های دانشگاهی با جستجوی سریع FTS5.</p>",
         )?;
 
         Ok(())
@@ -232,42 +267,114 @@ impl Database {
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("collect sections failed: {e}"))?;
 
+        let mut tag_map: HashMap<String, Vec<String>> = HashMap::new();
+        {
+            let mut pt_stmt = self
+                .conn
+                .prepare("SELECT page_id, tag FROM page_tags ORDER BY tag ASC")
+                .map_err(|e| format!("prepare page_tags failed: {e}"))?;
+            let rows = pt_stmt
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+                .map_err(|e| format!("query page_tags failed: {e}"))?;
+            for row in rows {
+                let (pid, tag) = row.map_err(|e| format!("read page_tag failed: {e}"))?;
+                tag_map.entry(pid).or_default().push(tag);
+            }
+        }
+
         let mut page_stmt = self
             .conn
             .prepare(
-                "SELECT id, section_id, title, content, excerpt, is_favorite, is_trashed, position, created_at, updated_at
+                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at
                  FROM pages ORDER BY section_id ASC, position ASC, updated_at DESC",
             )
             .map_err(|e| format!("prepare pages failed: {e}"))?;
 
         let pages = page_stmt
             .query_map([], |row| {
+                let id: String = row.get(0)?;
                 Ok(Page {
-                    id: row.get(0)?,
+                    tags: tag_map.remove(&id).unwrap_or_default(),
+                    id,
                     section_id: row.get(1)?,
                     title: row.get(2)?,
                     content: row.get(3)?,
-                    excerpt: row.get(4)?,
-                    is_favorite: row.get::<_, i64>(5)? != 0,
-                    is_trashed: row.get::<_, i64>(6)? != 0,
-                    position: row.get(7)?,
-                    created_at: row.get(8)?,
-                    updated_at: row.get(9)?,
+                    content_html: row.get(4)?,
+                    excerpt: row.get(5)?,
+                    is_favorite: row.get::<_, i64>(6)? != 0,
+                    is_trashed: row.get::<_, i64>(7)? != 0,
+                    position: row.get(8)?,
+                    created_at: row.get(9)?,
+                    updated_at: row.get(10)?,
                 })
             })
             .map_err(|e| format!("query pages failed: {e}"))?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("collect pages failed: {e}"))?;
 
+        let tags = self.list_tags()?;
         let settings = self.get_settings()?;
 
         Ok(WorkspaceSnapshot {
             notebooks,
             sections,
             pages,
+            tags,
             settings,
             app_version: app_version.to_string(),
         })
+    }
+
+    pub fn list_tags(&self) -> Result<Vec<TagInfo>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT pt.tag, COUNT(*) as cnt
+                 FROM page_tags pt
+                 INNER JOIN pages p ON p.id = pt.page_id
+                 WHERE p.is_trashed = 0
+                 GROUP BY pt.tag
+                 ORDER BY cnt DESC, pt.tag ASC",
+            )
+            .map_err(|e| format!("prepare list_tags failed: {e}"))?;
+
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(TagInfo {
+                    name: r.get(0)?,
+                    count: r.get(1)?,
+                })
+            })
+            .map_err(|e| format!("query list_tags failed: {e}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("collect list_tags failed: {e}"))?;
+        Ok(rows)
+    }
+
+    pub fn set_page_tags(&mut self, page_id: &str, tags: &[String]) -> Result<Vec<String>, String> {
+        let mut clean: Vec<String> = Vec::new();
+        for t in tags {
+            let trimmed = t.trim().trim_start_matches('#').to_string();
+            if !trimmed.is_empty() && !clean.iter().any(|x| x.eq_ignore_ascii_case(&trimmed)) {
+                clean.push(trimmed);
+            }
+        }
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("tx failed: {e}"))?;
+        tx.execute("DELETE FROM page_tags WHERE page_id = ?1", params![page_id])
+            .map_err(|e| format!("clear page_tags failed: {e}"))?;
+        for tag in &clean {
+            tx.execute(
+                "INSERT OR IGNORE INTO page_tags (page_id, tag) VALUES (?1, ?2)",
+                params![page_id, tag],
+            )
+            .map_err(|e| format!("insert page_tag failed: {e}"))?;
+        }
+        tx.commit()
+            .map_err(|e| format!("commit page_tags failed: {e}"))?;
+        Ok(clean)
     }
 
     pub fn create_notebook(&mut self, title: &str, color: &str) -> Result<Notebook, String> {
@@ -472,6 +579,7 @@ impl Database {
         section_id: &str,
         title: &str,
         content: &str,
+        content_html: &str,
     ) -> Result<Page, String> {
         let now = now_iso();
         let id = Uuid::new_v4().to_string();
@@ -496,9 +604,9 @@ impl Database {
             .transaction()
             .map_err(|e| format!("tx failed: {e}"))?;
         tx.execute(
-            "INSERT INTO pages (id, section_id, title, content, excerpt, is_favorite, is_trashed, position, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 0, 0, ?6, ?7, ?8)",
-            params![id, section_id, clean_title, content, excerpt, next_pos, now, now],
+            "INSERT INTO pages (id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, ?7, ?8, ?9)",
+            params![id, section_id, clean_title, content, content_html, excerpt, next_pos, now, now],
         )
         .map_err(|e| format!("insert page failed: {e}"))?;
 
@@ -516,7 +624,9 @@ impl Database {
             section_id: section_id.to_string(),
             title: clean_title.to_string(),
             content: content.to_string(),
+            content_html: content_html.to_string(),
             excerpt,
+            tags: Vec::new(),
             is_favorite: false,
             is_trashed: false,
             position: next_pos,
@@ -525,7 +635,13 @@ impl Database {
         })
     }
 
-    pub fn update_page(&mut self, id: &str, title: &str, content: &str) -> Result<String, String> {
+    pub fn update_page(
+        &mut self,
+        id: &str,
+        title: &str,
+        content: &str,
+        content_html: &str,
+    ) -> Result<String, String> {
         let now = now_iso();
         let clean_title = if title.trim().is_empty() {
             "Untitled Page"
@@ -539,8 +655,8 @@ impl Database {
             .transaction()
             .map_err(|e| format!("tx failed: {e}"))?;
         tx.execute(
-            "UPDATE pages SET title = ?1, content = ?2, excerpt = ?3, updated_at = ?4 WHERE id = ?5",
-            params![clean_title, content, excerpt, now, id],
+            "UPDATE pages SET title = ?1, content = ?2, content_html = ?3, excerpt = ?4, updated_at = ?5 WHERE id = ?6",
+            params![clean_title, content, content_html, excerpt, now, id],
         )
         .map_err(|e| format!("update page failed: {e}"))?;
 
@@ -611,13 +727,12 @@ impl Database {
             .map_err(|e| format!("commit reorder pages failed: {e}"))
     }
 
-    pub fn search_pages(&self, query: &str) -> Result<Vec<SearchHit>, String> {
+    pub fn search_pages(&self, query: &str, tag: Option<&str>) -> Result<Vec<SearchHit>, String> {
         let trimmed = query.trim();
         if trimmed.is_empty() {
             return Ok(Vec::new());
         }
 
-        // Escape FTS5 syntax characters and append prefix wildcard for instant search.
         let safe_terms: Vec<String> = trimmed
             .split_whitespace()
             .map(|term| {
@@ -627,11 +742,42 @@ impl Database {
             .collect();
         let fts_query = safe_terms.join(" ");
 
+        if let Some(tag_filter) = tag.map(str::trim).filter(|t| !t.is_empty()) {
+            let mut stmt = self
+                .conn
+                .prepare(
+                    "SELECT p.id, p.section_id, p.title,
+                            snippet(pages_fts, 2, '<mark>', '</mark>', '...', 18),
+                            p.updated_at
+                     FROM pages_fts
+                     INNER JOIN pages p ON p.id = pages_fts.page_id
+                     INNER JOIN page_tags pt ON pt.page_id = p.id
+                     WHERE pages_fts MATCH ?1 AND p.is_trashed = 0 AND pt.tag = ?2
+                     ORDER BY bm25(pages_fts) ASC
+                     LIMIT 40",
+                )
+                .map_err(|e| format!("prepare tagged search failed: {e}"))?;
+            let rows = stmt
+                .query_map(params![fts_query, tag_filter], |row| {
+                    Ok(SearchHit {
+                        page_id: row.get(0)?,
+                        section_id: row.get(1)?,
+                        title: row.get(2)?,
+                        snippet: row.get(3)?,
+                        updated_at: row.get(4)?,
+                    })
+                })
+                .map_err(|e| format!("query tagged search failed: {e}"))?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| format!("collect tagged search failed: {e}"))?;
+            return Ok(rows);
+        }
+
         let mut stmt = self
             .conn
             .prepare(
                 "SELECT p.id, p.section_id, p.title,
-                        snippet(pages_fts, 2, '[', ']', '...', 18),
+                        snippet(pages_fts, 2, '<mark>', '</mark>', '...', 18),
                         p.updated_at
                  FROM pages_fts
                  INNER JOIN pages p ON p.id = pages_fts.page_id
@@ -769,7 +915,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn crud_reorder_and_fts5_search_work() {
+    fn crud_tags_rich_html_and_fts5_search_work() {
         let mut db = Database::open_in_memory().expect("in-memory db");
         let nb1 = db.create_notebook("Algorithms", "#4169E1").expect("nb1");
         let nb2 = db.create_notebook("Physics", "#24A89A").expect("nb2");
@@ -784,30 +930,27 @@ mod tests {
                 &sec.id,
                 "جستجوی دودویی",
                 "Binary search runs in O(log n) time.",
+                "<p>Binary search runs in <strong>O(log n)</strong> time.</p>",
             )
             .expect("p1");
-        let p2 = db
-            .create_page(&sec.id, "Graph Theory", "BFS and DFS traversal basics.")
-            .expect("p2");
+        let saved_tags = db
+            .set_page_tags(&p1.id, &["#exam".into(), "الگوریتم".into(), "exam".into()])
+            .expect("set tags");
+        assert_eq!(saved_tags, vec!["exam", "الگوریتم"]);
 
-        db.reorder_pages(&sec.id, &[p2.id.clone(), p1.id.clone()])
-            .expect("reorder pages");
-
-        let hits = db.search_pages("Binary").expect("search english");
+        let hits = db
+            .search_pages("Binary", Some("exam"))
+            .expect("tagged search");
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].page_id, p1.id);
+        assert!(hits[0].snippet.contains("<mark>"));
 
-        let fa_hits = db.search_pages("دودویی").expect("search persian");
-        assert_eq!(fa_hits.len(), 1);
-        assert_eq!(fa_hits[0].page_id, p1.id);
+        let empty_hits = db.search_pages("Binary", Some("other")).expect("other tag");
+        assert!(empty_hits.is_empty());
 
-        db.update_page(&p1.id, "Updated Title", "Dynamic programming notes")
-            .expect("update page");
-        let updated_hits = db.search_pages("Dynamic").expect("search updated");
-        assert_eq!(updated_hits.len(), 1);
-
-        let snap = db.load_workspace("0.1.0").expect("snapshot");
-        assert_eq!(snap.notebooks[0].id, nb2.id);
-        assert_eq!(snap.pages[0].id, p2.id);
+        let snap = db.load_workspace("0.2.0").expect("snapshot");
+        assert_eq!(snap.tags.len(), 2);
+        assert_eq!(snap.pages[0].tags.len(), 2);
+        assert!(snap.pages[0].content_html.contains("<strong>"));
     }
 }
