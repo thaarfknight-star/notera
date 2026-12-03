@@ -113,7 +113,7 @@ function setupTitlebar() {
   dom.btnWinMax.addEventListener("click", () => win?.toggleMaximize());
   dom.btnWinClose.addEventListener("click", () => win?.close());
   dom.titlebar.addEventListener("dblclick", (e) => {
-    if (!e.target.closest(".titlebar-controls")) win?.toggleMaximize();
+    if (!e.target.closest(".titlebar-controls") && !e.target.closest(".file-backstage-btn")) win?.toggleMaximize();
   });
 }
 
@@ -757,42 +757,46 @@ async function init() {
       showToast(String(err));
     }
   });
-  const openNoteraBackstage = async (initialTab = "home") => {
-    const mod = await import("./backstage.js");
-    await mod.openFileBackstage({
-      initialTab,
-      inkCanvas: dom.inkCanvas,
-      onSelectPage: (pageId) => {
-        state.activePageId = pageId;
-        state.view = "all";
-        renderAll();
-      },
-      onNewNote: () => {
-        handleCreatePage();
-      },
-      onNewFromTemplate: async (tplId) => {
-        const tmod = await import("./templates.js");
-        const tpl = (tmod.TEMPLATES || []).find((x) => x.id === tplId);
-        if (!tpl) return;
-        const secId = state.activeSectionId || state.sections[0]?.id;
-        if (!secId) return;
-        const title = getLang() === "fa" ? (tpl.nameFa || tpl.name) : (tpl.nameEn || tpl.name);
-        const bodyHtml = getLang() === "fa" ? (tpl.htmlFa || tpl.html || "") : (tpl.htmlEn || tpl.html || "");
-        const created = await invoke("create_page", { sectionId: secId, title });
-        await invoke("update_page", { id: created.id, title, content: title, contentHtml: bodyHtml });
-        await loadWorkspace();
-        state.activePageId = created.id;
-        renderAll();
-      },
-      onImportFile: () => dom.btnImportNote?.click(),
-      onAttachPdfPrintout: () => dom.btnPdfPrintout?.click(),
-      onBackupZip: () => dom.btnBackupZip?.click(),
-      onRestoreZip: () => dom.btnRestoreZip?.click(),
-      onOpenSettings: () => {
-        document.getElementById("btnOpenSettings")?.click();
-      },
-      showToast,
-    });
+  const openNoteraBackstage = async (initialTab = "home", { toggle = false } = {}) => {
+    try {
+      const mod = await import("./backstage.js");
+      if (toggle && mod.isFileBackstageOpen()) {
+        mod.closeFileBackstage();
+        return;
+      }
+      await mod.openFileBackstage({
+        initialTab,
+        inkCanvas: dom.inkCanvas,
+        onSelectPage: (pageId) => {
+          openPage(pageId);
+        },
+        onNewNote: () => {
+          void handleCreatePage();
+        },
+        onNewFromTemplate: async (tplId) => {
+          const tmod = await import("./templates.js");
+          const tpl = (tmod.PAGE_TEMPLATES || []).find((x) => x.id === tplId);
+          if (!tpl) return;
+          const l = getLang() === "fa" ? "fa" : "en";
+          await handleCreatePage({
+            title: tpl.title?.[l] || tpl.name?.[l] || "Untitled",
+            html: tpl.html?.[l] || "",
+            tags: tpl.tags?.[l] || [],
+          });
+        },
+        onImportFile: () => dom.btnImportFile?.click(),
+        onAttachPdfPrintout: () => dom.btnPdfPrintout?.click(),
+        onBackupZip: () => dom.btnBackupZip?.click(),
+        onRestoreZip: () => dom.btnRestoreZip?.click(),
+        onOpenSettings: () => {
+          document.getElementById("btnOpenSettings")?.click();
+        },
+        showToast,
+      });
+    } catch (err) {
+      console.error("Backstage failed:", err);
+      showToast(`Backstage error: ${String(err)}`);
+    }
   };
 
   const btnFileBackstage = document.getElementById("btnOpenFileBackstage");
@@ -804,7 +808,7 @@ async function init() {
     btnFileBackstage.addEventListener("click", (e) => {
       e.stopPropagation();
       syncFileBtnLabel();
-      void openNoteraBackstage("home");
+      void openNoteraBackstage("home", { toggle: true });
     });
   }
 
