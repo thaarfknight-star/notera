@@ -1154,3 +1154,11 @@ html[data-theme="dark"] .ui-ico {
   border-color: var(--notera-danger);
   color: #FFFFFF;
 }
+
+.ink-canvas.pen-only {
+  touch-action: pan-y pinch-zoom;
+}
+.rt-btn.active {
+  background: var(--notera-blue);
+  color: #FFFFFF;
+}

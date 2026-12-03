@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0] — Surface Pen, Palm Rejection & Tablet Touch Optimization
+### English
+- Pressure-sensitive Ink strokes (`pointerType === "pen"`), Pen-Only Palm Rejection toggle, and Surface Pen tail-eraser auto-detection.
+- Collapsible Sidebar Focus Mode (`Ctrl+\`) and coarse-pointer touch ergonomics for Microsoft Surface devices.
+
+### فارسی
+- حساسیت به فشار قلم Surface Pen، حالت دفع کف دست (Pen Only) و تشخیص خودکار پاک‌کن پشت قلم.
+- حالت تمرکز با جمع‌کردن سایدبار (`Ctrl+\`) و بهبود ابعاد لمسی رابط کاربری برای تبلت‌های ویندوزی.
+
 ## [0.5.0] — Phase 5: Encrypted Sections, Backup/Restore ZIP, Audio, Math Equations & Signed Auto-Updater
 ### English
 - AES-256-GCM + PBKDF2-HMAC-SHA256 password-locked Encrypted Sections (`src-tauri/src/crypto.rs`, SQLite migration v4).

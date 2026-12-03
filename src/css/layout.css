@@ -218,3 +218,35 @@
 .hidden {
   display: none !important;
 }
+
+/* Surface / Tablet Collapsible Sidebar & Touch Ergonomics */
+.sidebar {
+  transition: width var(--motion-base), padding var(--motion-base), opacity var(--motion-fast);
+}
+
+.app-frame.sidebar-collapsed .sidebar {
+  width: 0;
+  padding-inline: 0;
+  border-inline-end: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sidebar-toggle-btn {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+@media (pointer: coarse) {
+  .nav-item, .tree-row {
+    min-height: 38px;
+  }
+  .rt-btn, .btn-secondary, .btn-primary {
+    min-height: 36px;
+  }
+  .tree-actions {
+    display: inline-flex;
+  }
+}
