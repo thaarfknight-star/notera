@@ -5,6 +5,10 @@ edition = "2021"
 license = "MIT"
 description = "Notera unified custom installer and updater"
 
+[features]
+default = []
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

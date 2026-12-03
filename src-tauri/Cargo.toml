@@ -10,6 +10,10 @@ rust-version = "1.77"
 name = "notera_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+default = []
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

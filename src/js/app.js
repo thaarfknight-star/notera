@@ -757,12 +757,73 @@ async function init() {
       showToast(String(err));
     }
   });
-  dom.btnPrintPreview.addEventListener("click", async () => {
-    const page = state.pages.find((p) => p.id === state.activePageId);
-    if (!page) return;
-    const mod = await import("./print_preview.js");
-    mod.openPrintPreviewModal({ page, inkCanvas: dom.inkCanvas });
+  const openNoteraBackstage = async (initialTab = "home") => {
+    const mod = await import("./backstage.js");
+    await mod.openFileBackstage({
+      initialTab,
+      inkCanvas: dom.inkCanvas,
+      onSelectPage: (pageId) => {
+        state.activePageId = pageId;
+        state.view = "all";
+        renderAll();
+      },
+      onNewNote: () => {
+        handleCreatePage();
+      },
+      onNewFromTemplate: async (tplId) => {
+        const tmod = await import("./templates.js");
+        const tpl = (tmod.TEMPLATES || []).find((x) => x.id === tplId);
+        if (!tpl) return;
+        const secId = state.activeSectionId || state.sections[0]?.id;
+        if (!secId) return;
+        const title = getLang() === "fa" ? (tpl.nameFa || tpl.name) : (tpl.nameEn || tpl.name);
+        const bodyHtml = getLang() === "fa" ? (tpl.htmlFa || tpl.html || "") : (tpl.htmlEn || tpl.html || "");
+        const created = await invoke("create_page", { sectionId: secId, title });
+        await invoke("update_page", { id: created.id, title, content: title, contentHtml: bodyHtml });
+        await loadWorkspace();
+        state.activePageId = created.id;
+        renderAll();
+      },
+      onImportFile: () => dom.btnImportNote?.click(),
+      onAttachPdfPrintout: () => dom.btnPdfPrintout?.click(),
+      onBackupZip: () => dom.btnBackupZip?.click(),
+      onRestoreZip: () => dom.btnRestoreZip?.click(),
+      onOpenSettings: () => {
+        document.getElementById("btnOpenSettings")?.click();
+      },
+      showToast,
+    });
+  };
+
+  const btnFileBackstage = document.getElementById("btnOpenFileBackstage");
+  if (btnFileBackstage) {
+    const syncFileBtnLabel = () => {
+      btnFileBackstage.textContent = getLang() === "fa" ? "فایل" : "File";
+    };
+    syncFileBtnLabel();
+    btnFileBackstage.addEventListener("click", (e) => {
+      e.stopPropagation();
+      syncFileBtnLabel();
+      void openNoteraBackstage("home");
+    });
+  }
+
+  dom.btnPrintPreview.addEventListener("click", () => {
+    void openNoteraBackstage("print");
   });
+
+  // Capture-phase Ctrl+P (works in both English and Persian keyboard layouts via e.code === "KeyP")
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.code === "KeyP" || e.key.toLowerCase() === "p")) {
+        e.preventDefault();
+        e.stopPropagation();
+        void openNoteraBackstage("print");
+      }
+    },
+    { capture: true }
+  );
   dom.btnExportPage.addEventListener("click", async () => {
     if (!state.activePageId) return;
     const mod = await import("./io_ui.js");
@@ -941,9 +1002,7 @@ async function init() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       openPalette();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p" && state.activePageId) {
-      e.preventDefault();
-      dom.btnPrintPreview.click();
+
     } else if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
       e.preventDefault();
       dom.btnToggleSidebar.click();

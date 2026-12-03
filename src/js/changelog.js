@@ -9,12 +9,14 @@ export const RELEASES = [
     en: [
       "Unified custom Notera Setup & Updater with Concept 01 Midnight Ink branding, EN/FA RTL support, and sealed zstd payloads.",
       "Built-in Ed25519 + SHA-256 verified custom updater replacing stock NSIS and tauri-plugin-updater.",
-      "Automatic Windows Explorer shell icon cache refresh (SHChangeNotify) so the new Concept 01 desktop icon updates cleanly."
+      "Automatic Windows Explorer shell icon cache refresh (SHChangeNotify) so the new Concept 01 desktop icon updates cleanly.",
+      "Office-style File/Home Backstage (Home, Templates, Recent Notes with Pin/Search, Backup ZIP, SVG/PNG/PDF/DOCX Exports) & Complete Print Studio (Ctrl+P in EN/FA keyboards, real Windows printers, Copies, Two-sided, Grayscale, N-Up sheets)."
     ],
     fa: [
       "نصاب و آپدیتر اختصاصی و یکپارچه Notera با طراحی Concept 01، پشتیبانی کامل فارسی/RTL و بسته‌بندی امن zstd.",
       "آپدیتر اختصاصی با تأیید دوگانه امضای دیجیتال Ed25519 و SHA-256 (جایگزین NSIS و پلاگین پیش‌فرض).",
-      "به‌روزرسانی خودکار کش آیکون دسکتاپ ویندوز (SHChangeNotify) برای نمایش فوری لوگوی جدید Notera."
+      "به‌روزرسانی خودکار کش آیکون دسکتاپ ویندوز (SHChangeNotify) برای نمایش فوری لوگوی جدید Notera.",
+      "صفحه کامل فایل و خانه (Backstage) به سبک آفیس، استودیوی کامل چاپ (Ctrl+P در کیبورد فارسی و انگلیسی، چاپگرهای ویندوز، چاپ دورو، سیاه‌وسفید و چند صفحه در برگ) و خروجی‌های SVG، PNG و PDF."
     ]
   },
   {

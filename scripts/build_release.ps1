@@ -8,7 +8,7 @@ $Version = $Conf.version
 Write-Host "=== Building Notera v$Version ===" -ForegroundColor Cyan
 
 Write-Host "[1/5] Building notera.exe..." -ForegroundColor Yellow
-cargo build --release -p notera --features tauri/custom-protocol
+cargo build --release -p notera --features custom-protocol
 $AppExe = Join-Path $Root "target/release/notera.exe"
 if (-not (Test-Path $AppExe)) { throw "notera.exe not found at $AppExe" }
 
@@ -29,7 +29,7 @@ cargo run --release -p notera-installer-core --bin notera-pack -- `
 
 Write-Host "[3/5] Building notera-setup.exe..." -ForegroundColor Yellow
 $env:NOTERA_PAYLOAD_PATH = $PayloadOut
-cargo build --release -p notera-setup --features tauri/custom-protocol
+cargo build --release -p notera-setup --features custom-protocol
 $SetupRaw = Join-Path $Root "target/release/notera-setup.exe"
 if (-not (Test-Path $SetupRaw)) { throw "notera-setup.exe not found at $SetupRaw" }
 
