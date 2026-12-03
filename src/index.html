@@ -118,6 +118,7 @@
               <div class="editor-breadcrumb" id="editorBreadcrumb"></div>
               <div class="editor-actions">
                 <span class="save-indicator" id="saveIndicator">Saved</span>
+                <button class="btn-secondary" id="btnRecordAudio" title="Record Lecture Audio">🎙️</button>
                 <button class="btn-secondary" id="btnPdfPrintout" title="PDF Printout">📄 PDF</button>
                 <button class="btn-secondary" id="btnToggleInk" title="Ink Annotation">✏️ Ink</button>
                 <button class="btn-secondary" id="btnPrintPreview" title="Print Preview (Ctrl+P)">🖨️</button>
@@ -150,6 +151,7 @@
               <button class="rt-btn" data-cmd="code" title="Code Block">&lt;/&gt;</button>
               <button class="rt-btn" data-cmd="link" title="Insert Link">&#x1F517;</button>
               <button class="rt-btn" data-cmd="image" title="Insert Image">&#x1F5BC;</button>
+              <button class="rt-btn" id="btnInsertMathEq" title="Math Equation (LaTeX)">&#x2211; Math</button>
             </div>
 
                         <!-- Phase 4 Ink Annotation Toolbar -->
@@ -175,6 +177,7 @@
                 <div id="editorTagChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
                 <input class="tag-input" id="editorTagInput" type="text" />
               </div>
+              <div class="audio-clips-bar hidden" id="audioClipsBar"></div>
               <div class="editor-stage"><div class="editor-rich-surface" id="editorSurface" contenteditable="true" spellcheck="true"></div><div class="printout-container hidden" id="printoutContainer"></div><canvas class="ink-canvas" id="inkCanvas"></canvas></div>
             </div>
           </section>
@@ -215,6 +218,17 @@
             </div>
             <div class="progress-track hidden" id="indexProgressTrack">
               <div class="progress-fill" id="indexProgressFill"></div>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3 data-i18n="settings.backupTitle">Backup & Restore (ZIP)</h3>
+            <div class="settings-row">
+              <div class="settings-desc" data-i18n="settings.backupDesc">Export your entire SQLite notebook database to a portable ZIP archive or restore from a previous backup.</div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn-secondary" id="btnBackupZip" data-i18n="actions.backupZip">Backup ZIP</button>
+                <button class="btn-secondary" id="btnRestoreZip" data-i18n="actions.restoreZip">Restore ZIP</button>
+              </div>
             </div>
           </div>
 

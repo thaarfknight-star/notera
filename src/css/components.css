@@ -1070,3 +1070,87 @@ html[data-theme="dark"] .ui-ico {
     padding: 0 !important;
   }
 }
+
+/* Phase 5: Math Equations, Audio Clips & Encrypted Sections */
+.notera-math-block {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  margin: 6px 2px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-subtle);
+  font-family: "Cambria Math", "Times New Roman", serif;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}
+
+.math-preview-box {
+  padding: 16px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-subtle);
+  font-family: "Cambria Math", "Times New Roman", serif;
+  font-size: 22px;
+  min-height: 64px;
+}
+
+.m-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px;
+  font-size: 0.88em;
+}
+
+.m-num {
+  border-bottom: 1.5px solid currentColor;
+  padding: 0 4px;
+  line-height: 1.15;
+}
+
+.m-den {
+  padding: 1px 4px 0;
+  line-height: 1.15;
+}
+
+.m-sqrt {
+  display: inline-flex;
+  align-items: center;
+}
+
+.m-rad {
+  border-top: 1.5px solid currentColor;
+  padding: 0 3px;
+}
+
+.audio-clips-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.audio-clip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  background: var(--bg-sidebar);
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+}
+
+.audio-clip-row audio {
+  height: 30px;
+  flex: 1;
+}
+
+.btn-secondary.recording {
+  background: var(--notera-danger);
+  border-color: var(--notera-danger);
+  color: #FFFFFF;
+}

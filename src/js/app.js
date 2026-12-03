@@ -5,6 +5,7 @@ import { detectDirection } from "./bidi.js";
 import { attachDraggable } from "./dnd.js";
 import { RichEditor } from "./editor.js";
 import { InkAnnotationLayer } from "./ink.js";
+import { AudioNotesController } from "./audio.js";
 import { state, loadInitialWorkspace, schedulePageAutosave, persistSettings } from "./state.js";
 
 const PALETTE_COLORS = ["#4169E1", "#24A89A", "#9B7BEA", "#E67E22", "#E04F5F"];
@@ -54,6 +55,11 @@ const dom = {
   btnPdfPrintout: document.getElementById("btnPdfPrintout"),
   btnToggleInk: document.getElementById("btnToggleInk"),
   btnPrintPreview: document.getElementById("btnPrintPreview"),
+  btnRecordAudio: document.getElementById("btnRecordAudio"),
+  audioClipsBar: document.getElementById("audioClipsBar"),
+  btnInsertMathEq: document.getElementById("btnInsertMathEq"),
+  btnBackupZip: document.getElementById("btnBackupZip"),
+  btnRestoreZip: document.getElementById("btnRestoreZip"),
   themeSwitch: document.getElementById("themeSwitch"),
   langSwitch: document.getElementById("langSwitch"),
   btnRebuildIndex: document.getElementById("btnRebuildIndex"),
@@ -67,6 +73,7 @@ const dom = {
 
 let richEditor = null;
 let inkLayer = null;
+let audioCtrl = null;
 
 function showToast(message) {
   const el = document.createElement("div");
@@ -181,8 +188,9 @@ function renderTree() {
         secRow.innerHTML = `
           <span class="tree-chevron">${secExpanded ? "▾" : "▸"}</span>
           <span class="color-dot" style="background:${sec.color}"></span>
-          <span class="nav-label">${escapeHtml(sec.title)}</span>
+          <span class="nav-label">${sec.is_locked ? "🔒 " : ""}${escapeHtml(sec.title)}</span>
           <span class="tree-actions">
+            <button class="tree-action-btn" data-act="toggle-lock" title="Lock / Unlock">${sec.is_locked ? "🔓" : "🔒"}</button>
             <button class="tree-action-btn" data-act="add-page" title="${t("actions.newPage")}">+</button>
             <button class="tree-action-btn" data-act="rename-sec" title="${t("actions.rename")}">✎</button>
             <button class="tree-action-btn danger" data-act="del-sec" title="${t("actions.delete")}">×</button>
@@ -193,6 +201,7 @@ function renderTree() {
 
         secRow.addEventListener("click", (e) => {
           const act = e.target.closest("[data-act]")?.dataset.act;
+          if (act === "toggle-lock") return handleToggleSectionLock(sec);
           if (act === "add-page") return handleCreatePage({ sectionId: sec.id });
           if (act === "rename-sec") return handleRenameSection(sec);
           if (act === "del-sec") return handleDeleteSection(sec.id);
@@ -368,6 +377,7 @@ function renderEditor() {
     dom.editorTitle.dir = detectDirection(page.title, getLang() === "fa" ? "rtl" : "ltr");
     richEditor.load(page.content_html, page.content);
     inkLayer?.load(page.ink_json || "", page.printout_json || "");
+    audioCtrl?.load(page.audio_json || "");
   }
 }
 
@@ -436,6 +446,29 @@ async function handleDeleteNotebook(id) {
   if (isTauriRuntime()) await invoke("delete_notebook", { id });
   showToast(t("toasts.deleted"));
   renderAll();
+}
+
+async function handleToggleSectionLock(sec) {
+  if (!isTauriRuntime()) return;
+  const lang = getLang();
+  const promptMsg = sec.is_locked
+    ? (lang === "fa" ? "رمز عبور را برای باز کردن قفل این بخش وارد کنید:" : "Enter password to unlock this section:")
+    : (lang === "fa" ? "یک رمز عبور (حداقل ۴ کاراکتر) برای رمزنگاری AES-256 این بخش وارد کنید:" : "Set a password (min 4 chars) to AES-256 encrypt this section:");
+  const password = window.prompt(promptMsg);
+  if (!password) return;
+  try {
+    const cmd = sec.is_locked ? "unlock_section" : "lock_section";
+    const snap = await invoke(cmd, { sectionId: sec.id, password });
+    state.notebooks = snap.notebooks;
+    state.sections = snap.sections;
+    state.pages = snap.pages;
+    state.tags = snap.tags || [];
+    loadedPageId = null;
+    showToast(sec.is_locked ? (lang === "fa" ? "قفل بخش باز شد" : "Section unlocked") : (lang === "fa" ? "بخش با AES-256 قفل شد" : "Section encrypted & locked"));
+    renderAll();
+  } catch (err) {
+    showToast(String(err));
+  }
 }
 
 async function handleCreateSection(notebookId) {
@@ -618,6 +651,16 @@ async function init() {
   applyTheme(state.settings.theme);
   await loadLanguage(state.settings.language);
   syncLangButtons(state.settings.language);
+
+  audioCtrl = new AudioNotesController(dom.audioClipsBar, dom.btnRecordAudio, async (audioJson) => {
+    if (!state.activePageId) return;
+    const pg = state.pages.find((p) => p.id === state.activePageId);
+    if (pg) pg.audio_json = audioJson;
+    if (isTauriRuntime()) {
+      await invoke("save_page_audio", { pageId: state.activePageId, audioJson });
+    }
+    onAutosaveStatus("saved");
+  });
 
   inkLayer = new InkAnnotationLayer(dom.inkCanvas, dom.inkToolbar, dom.printoutContainer, async (inkJson, printoutJson) => {
     if (!state.activePageId) return;
@@ -841,6 +884,46 @@ async function init() {
   dom.btnRebuildIndex.addEventListener("click", async () => {
     if (isTauriRuntime()) await invoke("rebuild_search_index");
     else showToast(t("toasts.indexRebuilt"));
+  });
+
+  dom.btnInsertMathEq.addEventListener("click", async () => {
+    const mod = await import("./math.js");
+    mod.openMathModal((eqHtml) => {
+      dom.editorSurface.focus();
+      richEditor.insertHtml(eqHtml);
+      richEditor.pushHistorySnapshot();
+      richEditor.emitChange();
+    });
+  });
+
+  dom.btnBackupZip.addEventListener("click", async () => {
+    if (!isTauriRuntime()) return;
+    try {
+      const saved = await invoke("backup_workspace_zip");
+      if (saved) showToast(getLang() === "fa" ? "فایل بکاپ ZIP ذخیره شد" : "Workspace backup ZIP saved");
+    } catch (err) {
+      showToast(String(err));
+    }
+  });
+
+  dom.btnRestoreZip.addEventListener("click", async () => {
+    if (!isTauriRuntime()) return;
+    if (!window.confirm(getLang() === "fa" ? "دیتابیس فعلی با فایل بکاپ جایگزین شود؟" : "Replace current workspace with backup archive?")) return;
+    try {
+      const snap = await invoke("restore_workspace_zip");
+      if (snap) {
+        state.notebooks = snap.notebooks;
+        state.sections = snap.sections;
+        state.pages = snap.pages;
+        state.tags = snap.tags || [];
+        state.activePageId = null;
+        loadedPageId = null;
+        showToast(getLang() === "fa" ? "بکاپ با موفقیت بازیابی شد" : "Backup restored successfully");
+        renderAll();
+      }
+    } catch (err) {
+      showToast(String(err));
+    }
   });
 
   dom.btnCheckUpdates.addEventListener("click", async () => {
