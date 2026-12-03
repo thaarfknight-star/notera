@@ -130,6 +130,9 @@ jobs:
             echo "args=--config tauri.unsigned.json" >> $env:GITHUB_OUTPUT
             '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -Encoding ascii src-tauri/tauri.unsigned.json
           } else {
+            $cleanKey = ($env:SIGN_KEY -replace '\s+', '')
+            echo "::add-mask::$cleanKey"
+            echo "TAURI_SIGNING_PRIVATE_KEY=$cleanKey" >> $env:GITHUB_ENV
             echo "signed=true" >> $env:GITHUB_OUTPUT
             echo "args=" >> $env:GITHUB_OUTPUT
           }
@@ -137,7 +140,6 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
           projectPath: src-tauri
           args: ${{ steps.signing.outputs.args }}
