@@ -3,6 +3,23 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.3.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Extensible Rust Importer/Exporter trait architecture for 100% offline document conversion.",
+      "Import TXT, Markdown, HTML, RTF, DOCX, and PDF text with automatic UTF-8 / Windows-1256 Persian encoding detection and drag-and-drop support.",
+      "Export notes to PDF, Word (.docx with Persian RTL), HTML, Markdown (.md), and Plain Text (.txt) without blocking the UI.",
+      "Upgraded CI & Release build workflow to match Nodera's 4-job pipeline (ci, prepare-tag, build-windows, publish)."
+    ],
+    fa: [
+      "معماری قابل توسعه Importer/Exporter در Rust برای تبدیل ۱۰۰٪ آفلاین اسناد.",
+      "ورود فایل‌های TXT، Markdown، HTML، RTF، DOCX و متن PDF با تشخیص خودکار انکودینگ UTF-8 / Windows-1256 فارسی و پشتیبانی Drag & Drop.",
+      "خروجی گرفتن به فرمت‌های PDF، Word (.docx با راست‌به‌چپ فارسی)، HTML، Markdown و TXT بدون قفل شدن رابط کاربری.",
+      "ارتقای فایل Build و انتشار گیت‌هاب دقیقاً مطابق ساختار ۴ مرحله‌ای Nodera."
+    ]
+  },
+  {
     version: "0.2.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",

@@ -325,6 +325,45 @@ impl Database {
         })
     }
 
+    pub fn get_page_by_id(&self, page_id: &str) -> Result<Page, String> {
+        let mut tags = Vec::new();
+        {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT tag FROM page_tags WHERE page_id = ?1 ORDER BY tag ASC")
+                .map_err(|e| format!("prepare page tags failed: {e}"))?;
+            let rows = stmt
+                .query_map(params![page_id], |r| r.get::<_, String>(0))
+                .map_err(|e| format!("query page tags failed: {e}"))?;
+            for r in rows {
+                tags.push(r.map_err(|e| format!("read tag failed: {e}"))?);
+            }
+        }
+        self.conn
+            .query_row(
+                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at
+                 FROM pages WHERE id = ?1",
+                params![page_id],
+                |row| {
+                    Ok(Page {
+                        id: row.get(0)?,
+                        section_id: row.get(1)?,
+                        title: row.get(2)?,
+                        content: row.get(3)?,
+                        content_html: row.get(4)?,
+                        excerpt: row.get(5)?,
+                        tags: tags.clone(),
+                        is_favorite: row.get::<_, i64>(6)? != 0,
+                        is_trashed: row.get::<_, i64>(7)? != 0,
+                        position: row.get(8)?,
+                        created_at: row.get(9)?,
+                        updated_at: row.get(10)?,
+                    })
+                },
+            )
+            .map_err(|e| format!("page not found: {e}"))
+    }
+
     pub fn list_tags(&self) -> Result<Vec<TagInfo>, String> {
         let mut stmt = self
             .conn

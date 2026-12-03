@@ -27,7 +27,9 @@ const dom = {
   countFav: document.getElementById("countFav"),
   countTrash: document.getElementById("countTrash"),
   searchInput: document.getElementById("searchInput"),
+  btnImportFile: document.getElementById("btnImportFile"),
   btnTemplates: document.getElementById("btnTemplates"),
+  btnExportPage: document.getElementById("btnExportPage"),
   btnNewNote: document.getElementById("btnNewNote"),
   btnToggleCards: document.getElementById("btnToggleCards"),
   workspaceBody: document.getElementById("workspaceBody"),
@@ -652,6 +654,43 @@ async function init() {
   dom.btnAddNotebook.addEventListener("click", handleCreateNotebook);
   dom.btnNewNote.addEventListener("click", () => handleCreatePage());
   dom.btnTemplates.addEventListener("click", openTemplates);
+  dom.btnImportFile.addEventListener("click", async () => {
+    const secId = state.activeSectionId || state.sections[0]?.id;
+    if (!secId || !isTauriRuntime()) return;
+    try {
+      const page = await invoke("import_file_dialog", { sectionId: secId });
+      if (page) {
+        state.pages.push(page);
+        state.expandedSections.add(secId);
+        showToast(getLang() === "fa" ? "فایل با موفقیت وارد شد" : "Document imported");
+        openPage(page.id);
+      }
+    } catch (err) {
+      showToast(String(err));
+    }
+  });
+  dom.btnExportPage.addEventListener("click", async () => {
+    if (!state.activePageId) return;
+    const mod = await import("./io_ui.js");
+    mod.openExportModal(state.activePageId, showToast);
+  });
+  await listen("tauri://drag-drop", async (event) => {
+    const paths = event.payload?.paths || [];
+    const secId = state.activeSectionId || state.sections[0]?.id;
+    if (!secId || !paths.length) return;
+    for (const p of paths) {
+      if (/\.(txt|md|markdown|html|htm|rtf|docx|pdf)$/i.test(p)) {
+        try {
+          const page = await invoke("import_file_path", { sectionId: secId, path: p });
+          state.pages.push(page);
+          showToast(getLang() === "fa" ? `فایل وارد شد: ${page.title}` : `Imported: ${page.title}`);
+          openPage(page.id);
+        } catch (err) {
+          showToast(String(err));
+        }
+      }
+    }
+  });
   dom.btnToggleCards.addEventListener("click", () => {
     state.activePageId = null;
     renderAll();

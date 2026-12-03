@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0] — Phase 3: Document Import/Export & Nodera-Style Build Pipeline
+### English
+- Extensible `DocumentImporter` & `DocumentExporter` Rust traits (`src-tauri/src/io.rs`).
+- Import TXT, MD, HTML, RTF, DOCX, and PDF text with automatic UTF-8 / Windows-1256 Persian encoding detection + drag-and-drop file import.
+- Export notes to PDF, DOCX (with RTL `<w:bidi/>`), HTML, MD, and TXT via async background threads.
+- Upgraded `.github/workflows/ci.yml` + `scripts/check_versions.py` + `.github/scripts/publish.py` to match Nodera's 4-job CI & Release pipeline.
+
+### فارسی
+- معماری قابل توسعه Importer/Exporter در Rust با پشتیبانی کامل فارسی (UTF-8 / Windows-1256).
+- ورود فایل‌های TXT، MD، HTML، RTF، DOCX و PDF (از دکمه ورود یا Drag & Drop) و خروجی PDF، DOCX، HTML، MD و TXT.
+- ارتقای فایل Build و ریلیز خودکار دقیقاً مطابق الگوی Nodera.
+
 ## [0.2.0] — Phase 2: Rich Text Editor, Tags, Templates & Concept 01 Brand Installer
 ### English
 - Full Rich Text Editor: headings (H1–H3), bold/italic/underline/strikethrough, bulleted/numbered lists, interactive checklists, editable tables, code blocks, links, image paste (`Ctrl+V`) & drag-and-drop with automatic WebP compression, and Undo/Redo history (`Ctrl+Z` / `Ctrl+Y`).
