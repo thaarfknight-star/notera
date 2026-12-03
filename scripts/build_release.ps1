@@ -5,34 +5,44 @@ Set-Location $Root
 
 $Conf = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
 $Version = $Conf.version
-Write-Host "=== Building Notera v$Version ===" -ForegroundColor Cyan
+Write-Host "=== Building Notera v$Version (Unified Custom Setup + Updater) ===" -ForegroundColor Cyan
 
-Write-Host "[1/5] Building notera.exe..." -ForegroundColor Yellow
+# 1. Build main notera.exe & notera-pack.exe in release profile with custom-protocol
+Write-Host "[1/5] Building notera.exe & notera-pack.exe..." -ForegroundColor Yellow
 cargo build --release -p notera --features custom-protocol
-$AppExe = Join-Path $Root "target/release/notera.exe"
+cargo build --release -p notera-installer-core --bin notera-pack
+
+$AppExe = Join-Path $Root "target\release\notera.exe"
+$PackExe = Join-Path $Root "target\release\notera-pack.exe"
 if (-not (Test-Path $AppExe)) { throw "notera.exe not found at $AppExe" }
+if (-not (Test-Path $PackExe)) { throw "notera-pack.exe not found at $PackExe" }
 
+# 2. Pack sealed zstd payload using positional args: <app> <version> <out> <dest=src>...
 Write-Host "[2/5] Packing sealed zstd payload..." -ForegroundColor Yellow
-$StageDir = Join-Path $Root "target/payload-stage"
-if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }
-New-Item -ItemType Directory -Path $StageDir | Out-Null
-Copy-Item $AppExe (Join-Path $StageDir "notera.exe")
+$PayloadOut = Join-Path $Root "target\release\notera-payload.bin"
+if (Test-Path $PayloadOut) { Remove-Item -Force $PayloadOut }
+
+$PackArgs = @("Notera", $Version, $PayloadOut, "notera.exe=$AppExe")
 if (Test-Path (Join-Path $Root "LICENSE")) {
-    Copy-Item (Join-Path $Root "LICENSE") (Join-Path $StageDir "LICENSE")
+    $PackArgs += "LICENSE=$(Join-Path $Root 'LICENSE')"
+} elseif (Test-Path (Join-Path $Root "README.md")) {
+    $PackArgs += "README.md=$(Join-Path $Root 'README.md')"
 }
+& $PackExe @PackArgs
+if ($LASTEXITCODE -ne 0) { throw "notera-pack failed with exit code $LASTEXITCODE" }
+if (-not (Test-Path $PayloadOut)) { throw "Payload file was not created at $PayloadOut" }
+$PayloadBytes = (Get-Item $PayloadOut).Length
+if ($PayloadBytes -lt 100000) { throw "Payload file is unexpectedly small ($PayloadBytes bytes) — aborting!" }
+Write-Host ("Packed sealed payload: {0:N2} MB ($PayloadBytes bytes)" -f ($PayloadBytes/1MB)) -ForegroundColor Cyan
 
-$PayloadOut = Join-Path $Root "target/notera-payload.bin"
-cargo run --release -p notera-installer-core --bin notera-pack -- `
-    --input $StageDir `
-    --output $PayloadOut `
-    --version $Version
-
+# 3. Build unified notera-setup.exe embedding the sealed payload
 Write-Host "[3/5] Building notera-setup.exe..." -ForegroundColor Yellow
-$env:NOTERA_PAYLOAD_PATH = $PayloadOut
+$env:NOTERA_PAYLOAD_PATH = (Resolve-Path $PayloadOut).Path
 cargo build --release -p notera-setup --features custom-protocol
-$SetupRaw = Join-Path $Root "target/release/notera-setup.exe"
+$SetupRaw = Join-Path $Root "target\release\notera-setup.exe"
 if (-not (Test-Path $SetupRaw)) { throw "notera-setup.exe not found at $SetupRaw" }
 
+# 4. Copy to dist-release & compute SHA-256
 Write-Host "[4/5] Packaging dist-release..." -ForegroundColor Yellow
 $DistDir = Join-Path $Root "dist-release"
 if (Test-Path $DistDir) { Remove-Item -Recurse -Force $DistDir }
@@ -45,6 +55,7 @@ Copy-Item $SetupRaw $SetupOut
 $Sha256 = (Get-FileHash -Algorithm SHA256 $SetupOut).Hash.ToLowerInvariant()
 Set-Content -Path "$SetupOut.sha256" -Value $Sha256 -NoNewline
 
+# 5. Sign with Tauri minisign key if configured
 Write-Host "[5/5] Signing $SetupName..." -ForegroundColor Yellow
 if (-not [string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
     $CleanKey = ($env:TAURI_SIGNING_PRIVATE_KEY -replace '\s+', '')
