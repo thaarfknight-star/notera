@@ -159,6 +159,10 @@ export async function exportNoteAsVectorOrRaster(page, format, inkCanvas, showTo
 
 let activeBackstageEl = null;
 
+export function isFileBackstageOpen() {
+  return Boolean(activeBackstageEl);
+}
+
 export function closeFileBackstage() {
   if (activeBackstageEl) {
     activeBackstageEl.remove();
@@ -184,8 +188,8 @@ export async function openFileBackstage({
   closeFileBackstage();
   const isFa = getLang() === "fa";
 
-  const templatesMod = await import("./templates.js").catch(() => ({ TEMPLATES: [] }));
-  const templates = templatesMod.TEMPLATES || [];
+  const templatesMod = await import("./templates.js").catch(() => ({ PAGE_TEMPLATES: [] }));
+  const templates = (templatesMod.PAGE_TEMPLATES || []).filter((t) => t.id !== "blank");
 
   const bs = {
     tab: initialTab,
@@ -369,8 +373,8 @@ export async function openFileBackstage({
             ${templates.slice(0, 3).map((tpl) => `
               <button class="nbs-tpl-card" data-bs-tpl="${escapeHtml(tpl.id)}">
                 <div class="nbs-tpl-ico">${tpl.icon || "📝"}</div>
-                <div class="nbs-tpl-title">${escapeHtml(isFa ? (tpl.nameFa || tpl.name) : (tpl.nameEn || tpl.name))}</div>
-                <div class="nbs-tpl-desc">${escapeHtml(isFa ? (tpl.descFa || "") : (tpl.descEn || ""))}</div>
+                <div class="nbs-tpl-title">${escapeHtml(tpl.name?.[isFa ? "fa" : "en"] || tpl.id)}</div>
+                <div class="nbs-tpl-desc">${escapeHtml(tpl.desc?.[isFa ? "fa" : "en"] || "")}</div>
               </button>
             `).join("")}
           </div>
@@ -417,8 +421,8 @@ export async function openFileBackstage({
             ${templates.map((tpl) => `
               <button class="nbs-tpl-card" data-bs-tpl="${escapeHtml(tpl.id)}">
                 <div class="nbs-tpl-ico">${tpl.icon || "📝"}</div>
-                <div class="nbs-tpl-title">${escapeHtml(isFa ? (tpl.nameFa || tpl.name) : (tpl.nameEn || tpl.name))}</div>
-                <div class="nbs-tpl-desc">${escapeHtml(isFa ? (tpl.descFa || "") : (tpl.descEn || ""))}</div>
+                <div class="nbs-tpl-title">${escapeHtml(tpl.name?.[isFa ? "fa" : "en"] || tpl.id)}</div>
+                <div class="nbs-tpl-desc">${escapeHtml(tpl.desc?.[isFa ? "fa" : "en"] || "")}</div>
               </button>
             `).join("")}
           </div>

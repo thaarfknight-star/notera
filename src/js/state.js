@@ -11,7 +11,7 @@ export const state = {
     language: localStorage.getItem("notera_lang") || "fa",
     last_seen_version: localStorage.getItem("notera_last_seen_version") || "",
   },
-  appVersion: "0.7.2",
+  appVersion: "0.7.3",
   activeView: "all", // 'all' | 'favorites' | 'trash' | 'notebook' | 'section' | 'tag' | 'settings'
   activeNotebookId: null,
   activeSectionId: null,
@@ -109,4 +109,8 @@ function seedBrowserPreview() {
   state.tags = [{ name: "الگوریتم", count: 1 }];
   state.expandedNotebooks.add("nb-1");
   state.expandedSections.add("sec-1");
+}
+
+export function getActivePage() {
+  return state.pages.find((p) => p.id === state.activePageId) || null;
 }

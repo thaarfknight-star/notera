@@ -3,6 +3,17 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.7.3",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Fixed Office-style File/Home Backstage & Print Studio launch (missing getActivePage export in state.js, template list binding, and File button toggle)."
+    ],
+    fa: [
+      "رفع خطای باز نشدن صفحه فایل/خانه (Backstage) و استودیوی چاپ در نسخه قبلی و اتصال کامل قالب‌ها، یادداشت‌های اخیر، ورود/خروجی و دکمه فایل."
+    ]
+  },
+  {
     version: "0.7.2",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
