@@ -3,22 +3,37 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.2.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Full Phase 2 Rich Text Editor: headings (H1–H3), bold/italic/underline/strike, lists, interactive checklists, editable tables, code blocks, and links.",
+      "Image paste (Ctrl+V), drag-and-drop image upload, and built-in Undo/Redo history stack (Ctrl+Z / Ctrl+Y).",
+      "Tags system with SQLite v2 migration, per-page tag chips, sidebar tag filtering, and instant FTS5 search snippets.",
+      "Built-in bilingual Lecture Page Templates (Cornell Notes, Lab Report, Weekly Study Checklist, Blank).",
+      "Replaced all app icons with Notera Concept 01 brand pack and added crisp 2x HD NSIS installer sidebar & header banners."
+    ],
+    fa: [
+      "ویرایشگر کامل Rich Text فاز ۲: تیترها (H1 تا H3)، بولد/ایتالیک/زیرخط، لیست‌ها، چک‌لیست تعاملی، جدول قابل ویرایش، بلوک کد و لینک.",
+      "پشتیبانی از پیست تصویر (Ctrl+V)، کشیدن و رها کردن تصویر و تاریخچه کامل Undo/Redo (Ctrl+Z / Ctrl+Y).",
+      "سیستم تگ‌ها با مایگریشن SQLite نسخه ۲، فیلتر سریع از سایدبار و جستجوی لحظه‌ای FTS5 با هایلایت نتایج.",
+      "قالب‌های آماده دوزبانه جزوه‌نویسی (جزوه کرنل، گزارش آزمایشگاه، چک‌لیست مطالعه هفتگی و صفحه خالی).",
+      "جایگزینی کامل لوگوی برنامه با پک رسمی Concept 01 و افزودن بنرهای HD به نصب‌کننده ویندوز (NSIS)."
+    ]
+  },
+  {
     version: "0.1.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
     en: [
       "Initial Notera Phase 1 foundation with Rust, Tauri v2, and offline SQLite (WAL + FTS5).",
       "Faithful Notera Brand System UI with Light & Dark themes and custom frameless window.",
-      "Hierarchical Notebooks > Sections > Pages sidebar with drag-and-drop reordering.",
-      "Full Persian & English i18n, bundled Vazirmatn font, Jalali dates, and per-paragraph RTL/LTR detection.",
-      "Optimistic UI autosave with Saved status badge, Ctrl+K Command Palette, and Tauri v2 updater foundation."
+      "Hierarchical Notebooks > Sections > Pages sidebar with drag-and-drop reordering."
     ],
     fa: [
       "نسخه پایه فاز ۱ Notera با Rust، Tauri v2 و دیتابیس آفلاین SQLite (حالت WAL + جستجوی FTS5).",
-      "رابط کاربری مطابق با برندپک رسمی Notera با تم روشن/تاریک و نوار عنوان اختصاصی.",
-      "ساختار سلسله‌مراتبی دفترچه‌ها ← بخش‌ها ← صفحات با قابلیت جابه‌جایی (Drag & Drop).",
-      "پشتیبانی کامل فارسی و انگلیسی، فونت آفلاین Vazirmatn، تقویم شمسی و تشخیص خودکار RTL/LTR برای هر پاراگراف.",
-      "ذخیره خودکار آنی با نشانگر وضعیت، پالت دستورات (Ctrl+K) و موتور به‌روزرسانی Tauri v2."
+      "رابط کاربری مطابق برندپک Notera با تم روشن/تاریک و نوار عنوان اختصاصی.",
+      "ساختار درختی دفترچه‌ها ← بخش‌ها ← صفحات با قابلیت جابه‌جایی (Drag & Drop)."
     ]
   }
 ];

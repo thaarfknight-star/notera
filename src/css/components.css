@@ -711,3 +711,242 @@
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+/* Phase 2: Concept 01 SVG Icons */
+.ui-ico {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.82;
+}
+html[data-theme="dark"] .ui-ico {
+  filter: invert(0.88);
+}
+
+/* Phase 2: Rich Text Editor Toolbar & Surface */
+.rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 22px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-sidebar);
+}
+
+.rt-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+
+.rt-btn:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.rt-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.rt-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border-subtle);
+  margin: 0 4px;
+}
+
+.editor-rich-surface {
+  flex: 1;
+  min-height: 360px;
+  outline: none;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--text-primary);
+  padding: 6px 2px 32px;
+}
+
+.editor-rich-surface.drop-active {
+  background: var(--bg-active-pill);
+  border-radius: var(--radius-md);
+}
+
+.editor-rich-surface h1 { font-size: 24px; margin: 12px 0 8px; }
+.editor-rich-surface h2 { font-size: 19px; margin: 12px 0 6px; }
+.editor-rich-surface h3 { font-size: 16px; margin: 10px 0 4px; }
+.editor-rich-surface p { margin: 0 0 10px; }
+.editor-rich-surface a { color: var(--notera-blue); text-decoration: underline; }
+
+.editor-rich-surface pre {
+  background: #101A2B;
+  color: #E2E8F0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 10px 0;
+}
+
+.editor-rich-surface table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 13.5px;
+}
+
+.editor-rich-surface th,
+.editor-rich-surface td {
+  border: 1px solid var(--border-strong);
+  padding: 7px 10px;
+  text-align: start;
+}
+
+.editor-rich-surface th {
+  background: var(--bg-sidebar);
+  font-weight: 600;
+}
+
+.editor-rich-surface ul.checklist {
+  list-style: none;
+  padding-inline-start: 4px;
+}
+
+.editor-rich-surface ul.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+}
+
+.editor-rich-surface ul.checklist li[data-checked="true"] span {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.editor-rich-surface figure.note-figure {
+  margin: 12px 0;
+}
+
+.editor-rich-surface figure.note-figure img {
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+/* Phase 2: Tags Bar & Sidebar Tags */
+.tags-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--bg-active-pill);
+  color: var(--text-active);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tag-chip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.tag-input {
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  min-width: 130px;
+  outline: none;
+  color: var(--text-secondary);
+}
+
+.sidebar-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px 8px 8px;
+}
+
+.sidebar-tag-pill {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 99px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
+}
+
+.sidebar-tag-pill:hover,
+.sidebar-tag-pill.active {
+  background: var(--bg-active-pill);
+  color: var(--text-active);
+  border-color: var(--notera-blue);
+}
+
+/* Phase 2: Templates Modal Grid & Search Highlight */
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.template-card {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-sidebar);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  text-align: start;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color var(--motion-fast), transform var(--motion-fast), background var(--motion-fast);
+}
+
+.template-card:hover {
+  border-color: var(--notera-blue);
+  background: var(--bg-active-pill);
+  transform: translateY(-1px);
+}
+
+.template-icon { font-size: 20px; }
+.template-name { font-weight: 600; font-size: 14px; color: var(--text-primary); }
+.template-desc { font-size: 12px; color: var(--text-secondary); }
+
+.note-card-excerpt mark {
+  background: rgba(65, 105, 225, 0.22);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}

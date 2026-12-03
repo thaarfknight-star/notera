@@ -9,7 +9,6 @@
   <link rel="stylesheet" href="./css/components.css" />
 </head>
 <body>
-  <!-- Splash Screen -->
   <div id="splash" class="splash-screen" aria-hidden="true">
     <img class="splash-logo" src="./assets/icons/notera-icon-256.png" alt="Notera" />
     <div class="splash-title">Notera</div>
@@ -17,7 +16,6 @@
   </div>
 
   <div class="app-frame">
-    <!-- Custom Frameless Titlebar -->
     <header class="titlebar" id="titlebar">
       <div class="titlebar-brand">
         <img id="brandMark" src="./assets/icons/notera-mark-primary.svg" alt="Notera" />
@@ -34,26 +32,25 @@
     </header>
 
     <div class="shell">
-      <!-- Sidebar -->
       <aside class="sidebar">
         <nav class="sidebar-nav" id="primaryNav">
           <button class="nav-item active" data-view="all">
             <span class="nav-item-left">
-              <span>&#x1F4C1;</span>
+              <img class="ui-ico" src="./assets/icons/icon-folder.svg" alt="" />
               <span class="nav-label" data-i18n="nav.allNotes">All Notes</span>
             </span>
             <span class="nav-badge" id="countAll">0</span>
           </button>
           <button class="nav-item" data-view="favorites">
             <span class="nav-item-left">
-              <span>&#x2606;</span>
+              <img class="ui-ico" src="./assets/icons/icon-star.svg" alt="" />
               <span class="nav-label" data-i18n="nav.favorites">Favorites</span>
             </span>
             <span class="nav-badge" id="countFav">0</span>
           </button>
           <button class="nav-item" data-view="trash">
             <span class="nav-item-left">
-              <span>&#x1F5D1;</span>
+              <img class="ui-ico" src="./assets/icons/icon-trash.svg" alt="" />
               <span class="nav-label" data-i18n="nav.trash">Trash</span>
             </span>
             <span class="nav-badge" id="countTrash">0</span>
@@ -65,7 +62,13 @@
           <button class="icon-btn" id="btnAddNotebook" title="New Notebook">+</button>
         </div>
 
-        <div class="sidebar-scroll" id="notebooksTree"></div>
+        <div class="sidebar-scroll">
+          <div id="notebooksTree"></div>
+          <div class="tree-header" style="margin-top:8px;">
+            <span data-i18n="nav.tags">Tags</span>
+          </div>
+          <div class="sidebar-tags" id="sidebarTags"></div>
+        </div>
 
         <div class="sidebar-footer">
           <button class="nav-item" id="btnOpenWhatsNew">
@@ -76,23 +79,23 @@
           </button>
           <button class="nav-item" data-view="settings" id="btnOpenSettings">
             <span class="nav-item-left">
-              <span>&#x2699;</span>
+              <img class="ui-ico" src="./assets/icons/icon-settings.svg" alt="" />
               <span class="nav-label" data-i18n="nav.settings">Settings</span>
             </span>
           </button>
         </div>
       </aside>
 
-      <!-- Main Workspace -->
       <main class="workspace">
         <div class="topbar">
           <div class="search-box">
-            <span class="search-icon">&#x1F50D;</span>
+            <img class="search-icon ui-ico" src="./assets/icons/icon-search.svg" alt="" />
             <input type="search" id="searchInput" autocomplete="off" />
             <span class="search-kbd">Ctrl+K</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
             <button class="btn-secondary hidden" id="btnToggleCards" data-i18n="actions.backToGrid">Cards View</button>
+            <button class="btn-secondary" id="btnTemplates" data-i18n="actions.templates">Templates</button>
             <button class="btn-primary" id="btnNewNote">+ <span data-i18n="actions.newNote">New Note</span></button>
           </div>
         </div>
@@ -118,19 +121,44 @@
                 <button class="btn-secondary" id="btnTrashPage">&#x1F5D1;</button>
               </div>
             </div>
+
+            <!-- Phase 2 Rich Text Formatting Toolbar -->
+            <div class="rich-toolbar" id="richToolbar">
+              <button class="rt-btn" data-cmd="undo" title="Undo (Ctrl+Z)">&#x21B6;</button>
+              <button class="rt-btn" data-cmd="redo" title="Redo (Ctrl+Y)">&#x21B7;</button>
+              <span class="rt-sep"></span>
+              <button class="rt-btn" data-cmd="h1" title="Heading 1">H1</button>
+              <button class="rt-btn" data-cmd="h2" title="Heading 2">H2</button>
+              <button class="rt-btn" data-cmd="h3" title="Heading 3">H3</button>
+              <button class="rt-btn" data-cmd="p" title="Paragraph">P</button>
+              <span class="rt-sep"></span>
+              <button class="rt-btn" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+              <button class="rt-btn" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+              <button class="rt-btn" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+              <button class="rt-btn" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+              <span class="rt-sep"></span>
+              <button class="rt-btn" data-cmd="ul" title="Bulleted List">&#x2022; List</button>
+              <button class="rt-btn" data-cmd="ol" title="Numbered List">1. List</button>
+              <button class="rt-btn" data-cmd="checklist" title="Checklist">&#x2611;</button>
+              <span class="rt-sep"></span>
+              <button class="rt-btn" data-cmd="table" title="Insert Table">&#x25A6; Table</button>
+              <button class="rt-btn" data-cmd="code" title="Code Block">&lt;/&gt;</button>
+              <button class="rt-btn" data-cmd="link" title="Insert Link">&#x1F517;</button>
+              <button class="rt-btn" data-cmd="image" title="Insert Image">&#x1F5BC;</button>
+            </div>
+
             <div class="editor-scroll">
               <input class="editor-title-input" id="editorTitle" type="text" />
               <div class="editor-meta-line" id="editorMeta"></div>
-              <textarea class="editor-body-input" id="editorBody"></textarea>
-              <div class="bidi-preview">
-                <div class="bidi-preview-label" data-i18n="editor.bidiTitle">Auto-BiDi Paragraph Preview</div>
-                <div id="bidiPreviewContent"></div>
+              <div class="tags-bar" id="editorTagsBar">
+                <div id="editorTagChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+                <input class="tag-input" id="editorTagInput" type="text" />
               </div>
+              <div class="editor-rich-surface" id="editorSurface" contenteditable="true" spellcheck="true"></div>
             </div>
           </section>
         </div>
 
-        <!-- Settings Pane -->
         <section class="settings-pane hidden" id="settingsPane">
           <h1 class="view-title" data-i18n="settings.title" style="margin-bottom:18px;">Settings</h1>
 
@@ -174,7 +202,7 @@
             <div class="settings-row">
               <div>
                 <strong data-i18n="settings.currentVersion">Current Version</strong>:
-                <span id="settingsVersionLabel">v0.1.0</span>
+                <span id="settingsVersionLabel">v0.2.0</span>
                 <div class="settings-desc" id="updaterStatusText"></div>
               </div>
               <div style="display:flex;gap:8px;">
@@ -188,7 +216,6 @@
     </div>
   </div>
 
-  <!-- Modal Root (Lazy-loaded Command Palette, Updater, What's New) -->
   <div id="modalRoot"></div>
   <div id="toastContainer" class="toast-container"></div>
 

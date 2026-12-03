@@ -6,11 +6,13 @@
     "favorites": "Favorites",
     "trash": "Trash",
     "notebooks": "Notebooks",
+    "tags": "Tags",
     "settings": "Settings",
     "whatsNew": "What's New"
   },
   "actions": {
     "newNote": "New Note",
+    "templates": "Templates",
     "newNotebook": "New Notebook",
     "newSection": "New Section",
     "newPage": "New Page",
@@ -27,16 +29,16 @@
     "rebuildIndex": "Rebuild Search Index"
   },
   "search": {
-    "placeholder": "Search notes...",
+    "placeholder": "Instant search notes...",
     "palettePlaceholder": "Type a command or search notes...",
     "noResults": "No matching notes found."
   },
   "editor": {
     "titlePlaceholder": "Note title...",
-    "bodyPlaceholder": "Start writing your lecture notes... (RTL/LTR is detected per paragraph)",
+    "bodyPlaceholder": "Start writing... Paste or drop images directly here.",
+    "addTagPlaceholder": "+ Add tag (Enter)",
     "saved": "Saved",
     "saving": "Saving...",
-    "bidiTitle": "Auto-BiDi Paragraph Preview",
     "emptyTitle": "Select or create a note to start writing."
   },
   "settings": {
@@ -76,6 +78,7 @@
     "restored": "Restored from Trash",
     "deleted": "Deleted",
     "reordered": "Order saved",
-    "indexRebuilt": "Search index rebuilt"
+    "indexRebuilt": "Search index rebuilt",
+    "tagUpdated": "Tags updated"
   }
 }

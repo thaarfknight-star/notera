@@ -1,8 +1,9 @@
 import { invoke, listen, getAppWindow, isTauriRuntime } from "./api.js";
 import { loadLanguage, getLang, t, formatNumber } from "./i18n.js";
 import { formatDate } from "./jalali.js";
-import { detectDirection, renderBidiPreview } from "./bidi.js";
+import { detectDirection } from "./bidi.js";
 import { attachDraggable } from "./dnd.js";
+import { RichEditor } from "./editor.js";
 import { state, loadInitialWorkspace, schedulePageAutosave, persistSettings } from "./state.js";
 
 const PALETTE_COLORS = ["#4169E1", "#24A89A", "#9B7BEA", "#E67E22", "#E04F5F"];
@@ -17,6 +18,7 @@ const dom = {
   btnWinClose: document.getElementById("btnWinClose"),
   primaryNav: document.getElementById("primaryNav"),
   notebooksTree: document.getElementById("notebooksTree"),
+  sidebarTags: document.getElementById("sidebarTags"),
   btnAddNotebook: document.getElementById("btnAddNotebook"),
   btnOpenWhatsNew: document.getElementById("btnOpenWhatsNew"),
   btnOpenSettings: document.getElementById("btnOpenSettings"),
@@ -25,6 +27,7 @@ const dom = {
   countFav: document.getElementById("countFav"),
   countTrash: document.getElementById("countTrash"),
   searchInput: document.getElementById("searchInput"),
+  btnTemplates: document.getElementById("btnTemplates"),
   btnNewNote: document.getElementById("btnNewNote"),
   btnToggleCards: document.getElementById("btnToggleCards"),
   workspaceBody: document.getElementById("workspaceBody"),
@@ -38,8 +41,10 @@ const dom = {
   btnTrashPage: document.getElementById("btnTrashPage"),
   editorTitle: document.getElementById("editorTitle"),
   editorMeta: document.getElementById("editorMeta"),
-  editorBody: document.getElementById("editorBody"),
-  bidiPreviewContent: document.getElementById("bidiPreviewContent"),
+  editorTagChips: document.getElementById("editorTagChips"),
+  editorTagInput: document.getElementById("editorTagInput"),
+  richToolbar: document.getElementById("richToolbar"),
+  editorSurface: document.getElementById("editorSurface"),
   themeSwitch: document.getElementById("themeSwitch"),
   langSwitch: document.getElementById("langSwitch"),
   btnRebuildIndex: document.getElementById("btnRebuildIndex"),
@@ -50,6 +55,8 @@ const dom = {
   btnCheckUpdates: document.getElementById("btnCheckUpdates"),
   toastContainer: document.getElementById("toastContainer"),
 };
+
+let richEditor = null;
 
 function showToast(message) {
   const el = document.createElement("div");
@@ -77,7 +84,7 @@ function syncLangButtons(lang) {
   });
   dom.searchInput.placeholder = t("search.placeholder");
   dom.editorTitle.placeholder = t("editor.titlePlaceholder");
-  dom.editorBody.placeholder = t("editor.bodyPlaceholder");
+  dom.editorTagInput.placeholder = t("editor.addTagPlaceholder");
   dom.splashTagline.textContent = t("tagline");
 }
 
@@ -96,6 +103,23 @@ function renderCounts() {
   dom.countAll.textContent = formatNumber(activePages.length);
   dom.countFav.textContent = formatNumber(activePages.filter((p) => p.is_favorite).length);
   dom.countTrash.textContent = formatNumber(state.pages.filter((p) => p.is_trashed).length);
+}
+
+function renderSidebarTags() {
+  dom.sidebarTags.innerHTML = "";
+  if (!state.tags.length) return;
+  const frag = document.createDocumentFragment();
+  for (const tagInfo of state.tags) {
+    const btn = document.createElement("button");
+    btn.className = `sidebar-tag-pill ${state.activeView === "tag" && state.activeTag === tagInfo.name ? "active" : ""}`;
+    btn.textContent = `#${tagInfo.name} (${formatNumber(tagInfo.count)})`;
+    btn.addEventListener("click", () => {
+      state.activePageId = null;
+      setView("tag", { tag: tagInfo.name });
+    });
+    frag.appendChild(btn);
+  }
+  dom.sidebarTags.appendChild(frag);
 }
 
 function renderTree() {
@@ -159,7 +183,7 @@ function renderTree() {
 
         secRow.addEventListener("click", (e) => {
           const act = e.target.closest("[data-act]")?.dataset.act;
-          if (act === "add-page") return handleCreatePage(sec.id);
+          if (act === "add-page") return handleCreatePage({ sectionId: sec.id });
           if (act === "rename-sec") return handleRenameSection(sec);
           if (act === "del-sec") return handleDeleteSection(sec.id);
 
@@ -197,11 +221,16 @@ function renderTree() {
 
 function getVisiblePages() {
   if (state.searchHits) {
-    const ids = new Set(state.searchHits.map((h) => h.page_id));
-    return state.pages.filter((p) => ids.has(p.id) && !p.is_trashed);
+    const map = new Map(state.searchHits.map((h) => [h.page_id, h.snippet]));
+    return state.pages
+      .filter((p) => map.has(p.id) && !p.is_trashed)
+      .map((p) => ({ ...p, _snippet: map.get(p.id) }));
   }
   if (state.activeView === "trash") return state.pages.filter((p) => p.is_trashed);
   if (state.activeView === "favorites") return state.pages.filter((p) => !p.is_trashed && p.is_favorite);
+  if (state.activeView === "tag") {
+    return state.pages.filter((p) => !p.is_trashed && (p.tags || []).includes(state.activeTag));
+  }
   if (state.activeView === "section") {
     return state.pages.filter((p) => !p.is_trashed && p.section_id === state.activeSectionId);
   }
@@ -221,6 +250,7 @@ function renderCards() {
   if (state.activeView === "all") dom.viewTitle.textContent = t("nav.allNotes");
   else if (state.activeView === "favorites") dom.viewTitle.textContent = t("nav.favorites");
   else if (state.activeView === "trash") dom.viewTitle.textContent = t("nav.trash");
+  else if (state.activeView === "tag") dom.viewTitle.textContent = `#${state.activeTag}`;
   else if (state.activeView === "notebook") {
     dom.viewTitle.textContent =
       state.notebooks.find((n) => n.id === state.activeNotebookId)?.title || t("nav.notebooks");
@@ -241,12 +271,21 @@ function renderCards() {
     const nb = sec ? state.notebooks.find((n) => n.id === sec.notebook_id) : null;
     const card = document.createElement("article");
     card.className = `note-card ${state.activePageId === page.id ? "active" : ""}`;
+    const excerptHtml = page._snippet
+      ? sanitizeSnippet(page._snippet)
+      : escapeHtml(page.excerpt || "...");
+    const tagBadges = (page.tags || [])
+      .slice(0, 3)
+      .map((tg) => `<span class="note-pill">#${escapeHtml(tg)}</span>`)
+      .join(" ");
+
     card.innerHTML = `
       <div class="note-card-top">
         <h2 class="note-card-title" dir="${detectDirection(page.title, lang === "fa" ? "rtl" : "ltr")}">${escapeHtml(page.title)}</h2>
         <span>${page.is_favorite ? "★" : ""}</span>
       </div>
-      <p class="note-card-excerpt" dir="${detectDirection(page.excerpt, lang === "fa" ? "rtl" : "ltr")}">${escapeHtml(page.excerpt || "...")}</p>
+      <p class="note-card-excerpt" dir="${detectDirection(page.excerpt, lang === "fa" ? "rtl" : "ltr")}">${excerptHtml}</p>
+      ${tagBadges ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${tagBadges}</div>` : ""}
       <div class="note-card-meta">
         <span>🕒 ${formatDate(page.updated_at, lang)}</span>
         ${nb ? `<span class="note-pill"><span class="color-dot" style="background:${nb.color}"></span>${escapeHtml(nb.title)}</span>` : ""}
@@ -258,9 +297,43 @@ function renderCards() {
   dom.notesGrid.appendChild(frag);
 }
 
+function renderEditorTags(page) {
+  dom.editorTagChips.innerHTML = "";
+  for (const tag of page.tags || []) {
+    const chip = document.createElement("span");
+    chip.className = "tag-chip";
+    chip.innerHTML = `#${escapeHtml(tag)} <button aria-label="Remove">&times;</button>`;
+    chip.querySelector("button").addEventListener("click", () => {
+      const next = (page.tags || []).filter((tName) => tName !== tag);
+      updatePageTags(page, next);
+    });
+    dom.editorTagChips.appendChild(chip);
+  }
+}
+
+async function updatePageTags(page, nextTags) {
+  page.tags = nextTags;
+  renderEditorTags(page);
+  if (isTauriRuntime()) {
+    state.tags = await invoke("set_page_tags", { pageId: page.id, tags: nextTags });
+  } else {
+    const counts = new Map();
+    for (const p of state.pages.filter((x) => !x.is_trashed)) {
+      for (const tg of p.tags || []) counts.set(tg, (counts.get(tg) || 0) + 1);
+    }
+    state.tags = [...counts.entries()].map(([name, count]) => ({ name, count }));
+  }
+  renderSidebarTags();
+  renderCards();
+  showToast(t("toasts.tagUpdated"));
+}
+
+let loadedPageId = null;
+
 function renderEditor() {
   const page = state.pages.find((p) => p.id === state.activePageId);
   if (!page) {
+    loadedPageId = null;
     dom.workspaceBody.classList.remove("mode-editor");
     dom.workspaceBody.classList.add("mode-cards");
     dom.btnToggleCards.classList.add("hidden");
@@ -274,22 +347,24 @@ function renderEditor() {
   const sec = state.sections.find((s) => s.id === page.section_id);
   const nb = sec ? state.notebooks.find((n) => n.id === sec.notebook_id) : null;
   dom.editorBreadcrumb.textContent = [nb?.title, sec?.title].filter(Boolean).join(" / ");
-  dom.editorTitle.value = page.title;
-  dom.editorBody.value = page.content;
-
-  const fallbackDir = getLang() === "fa" ? "rtl" : "ltr";
-  dom.editorTitle.dir = detectDirection(page.title, fallbackDir);
-  dom.editorBody.dir = detectDirection(page.content, fallbackDir);
   dom.editorMeta.textContent = formatDate(page.updated_at, getLang());
   dom.btnFavPage.textContent = page.is_favorite ? "★" : "☆";
   dom.btnTrashPage.textContent = page.is_trashed ? t("actions.restore") : "🗑";
-  renderBidiPreview(dom.bidiPreviewContent, page.content, fallbackDir);
+  renderEditorTags(page);
+
+  if (loadedPageId !== page.id) {
+    loadedPageId = page.id;
+    dom.editorTitle.value = page.title;
+    dom.editorTitle.dir = detectDirection(page.title, getLang() === "fa" ? "rtl" : "ltr");
+    richEditor.load(page.content_html, page.content);
+  }
 }
 
 function setView(view, opts = {}) {
   state.activeView = view;
   if (opts.notebookId !== undefined) state.activeNotebookId = opts.notebookId;
   if (opts.sectionId !== undefined) state.activeSectionId = opts.sectionId;
+  if (opts.tag !== undefined) state.activeTag = opts.tag;
 
   const isSettings = view === "settings";
   dom.workspaceBody.classList.toggle("hidden", isSettings);
@@ -314,6 +389,7 @@ function openPage(pageId) {
 
 function renderAll() {
   renderCounts();
+  renderSidebarTags();
   renderTree();
   renderCards();
   renderEditor();
@@ -382,8 +458,8 @@ async function handleDeleteSection(id) {
   renderAll();
 }
 
-async function handleCreatePage(explicitSectionId) {
-  let targetSecId = explicitSectionId || state.activeSectionId || state.sections[0]?.id;
+async function handleCreatePage({ sectionId, title, html, tags } = {}) {
+  let targetSecId = sectionId || state.activeSectionId || state.sections[0]?.id;
   if (!targetSecId) {
     if (!state.notebooks[0]) {
       const nb = isTauriRuntime()
@@ -398,15 +474,20 @@ async function handleCreatePage(explicitSectionId) {
     targetSecId = sec.id;
   }
 
-  const defaultTitle = getLang() === "fa" ? "جزوه جدید" : "Untitled Note";
+  const finalTitle = title || (getLang() === "fa" ? "جزوه جدید" : "Untitled Note");
+  const finalHtml = html || `<p dir="${getLang() === "fa" ? "rtl" : "ltr"}"></p>`;
+  const plainText = stripHtml(finalHtml);
+
   const page = isTauriRuntime()
-    ? await invoke("create_page", { sectionId: targetSecId, title: defaultTitle, content: "" })
+    ? await invoke("create_page", { sectionId: targetSecId, title: finalTitle, content: plainText, contentHtml: finalHtml })
     : {
         id: crypto.randomUUID(),
         section_id: targetSecId,
-        title: defaultTitle,
-        content: "",
-        excerpt: "",
+        title: finalTitle,
+        content: plainText,
+        content_html: finalHtml,
+        excerpt: plainText.slice(0, 140),
+        tags: [],
         is_favorite: false,
         is_trashed: false,
         position: state.pages.length,
@@ -415,6 +496,9 @@ async function handleCreatePage(explicitSectionId) {
       };
   state.pages.push(page);
   state.expandedSections.add(targetSecId);
+  if (tags?.length) {
+    await updatePageTags(page, tags);
+  }
   showToast(t("toasts.pageCreated"));
   openPage(page.id);
   dom.editorTitle.focus();
@@ -433,29 +517,31 @@ async function handleReorder(type, parentId, draggedId, targetId) {
 
   if (type === "notebook") {
     moveInList(state.notebooks);
-    if (isTauriRuntime()) {
-      await invoke("reorder_notebooks", { orderedIds: state.notebooks.map((n) => n.id) });
-    }
+    if (isTauriRuntime()) await invoke("reorder_notebooks", { orderedIds: state.notebooks.map((n) => n.id) });
   } else if (type === "section") {
     const subset = state.sections.filter((s) => s.notebook_id === parentId);
     moveInList(subset);
-    const others = state.sections.filter((s) => s.notebook_id !== parentId);
-    state.sections = [...others, ...subset];
-    if (isTauriRuntime()) {
-      await invoke("reorder_sections", { notebookId: parentId, orderedIds: subset.map((s) => s.id) });
-    }
+    state.sections = [...state.sections.filter((s) => s.notebook_id !== parentId), ...subset];
+    if (isTauriRuntime()) await invoke("reorder_sections", { notebookId: parentId, orderedIds: subset.map((s) => s.id) });
   } else if (type === "page") {
     const subset = state.pages.filter((p) => p.section_id === parentId && !p.is_trashed);
     moveInList(subset);
-    const others = state.pages.filter((p) => p.section_id !== parentId || p.is_trashed);
-    state.pages = [...others, ...subset];
-    if (isTauriRuntime()) {
-      await invoke("reorder_pages", { sectionId: parentId, orderedIds: subset.map((p) => p.id) });
-    }
+    state.pages = [...state.pages.filter((p) => p.section_id !== parentId || p.is_trashed), ...subset];
+    if (isTauriRuntime()) await invoke("reorder_pages", { sectionId: parentId, orderedIds: subset.map((p) => p.id) });
   }
-
   showToast(t("toasts.reordered"));
   renderAll();
+}
+
+async function openTemplates() {
+  const mod = await import("./templates.js");
+  mod.openTemplateModal((tpl, lang) => {
+    handleCreatePage({
+      title: tpl.title[lang],
+      html: tpl.html[lang],
+      tags: tpl.tags[lang],
+    });
+  });
 }
 
 async function openWhatsNew() {
@@ -469,6 +555,7 @@ async function openPalette() {
     pages: state.pages,
     actions: [
       { id: "new-note", label: `+ ${t("actions.newNote")}`, hint: "Ctrl+N" },
+      { id: "templates", label: t("actions.templates"), hint: "" },
       { id: "toggle-theme", label: t("settings.theme"), hint: state.settings.theme },
       { id: "open-settings", label: t("nav.settings"), hint: "" },
       { id: "whats-new", label: t("nav.whatsNew"), hint: `v${state.appVersion}` },
@@ -476,6 +563,7 @@ async function openPalette() {
     onSelectPage: (id) => openPage(id),
     onRunAction: (actionId) => {
       if (actionId === "new-note") handleCreatePage();
+      else if (actionId === "templates") openTemplates();
       else if (actionId === "toggle-theme") {
         state.settings.theme = state.settings.theme === "dark" ? "light" : "dark";
         applyTheme(state.settings.theme);
@@ -486,11 +574,32 @@ async function openPalette() {
   });
 }
 
+function stripHtml(html) {
+  const div = document.createElement("div");
+  div.innerHTML = html || "";
+  return (div.textContent || "").trim();
+}
+
+function sanitizeSnippet(raw) {
+  const escaped = escapeHtml(raw);
+  return escaped.replaceAll("&lt;mark&gt;", "<mark>").replaceAll("&lt;/mark&gt;", "</mark>");
+}
+
 function escapeHtml(str) {
   return String(str)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
+}
+
+function onAutosaveStatus(status) {
+  const text = status === "saving" ? t("editor.saving") : t("editor.saved");
+  dom.saveIndicator.textContent = text;
+  dom.saveIndicator.classList.toggle("saving", status === "saving");
+  dom.titlebarSaveBadge.textContent = text;
+  dom.titlebarSaveBadge.classList.remove("hidden");
+  renderCards();
+  renderTree();
 }
 
 async function init() {
@@ -499,6 +608,11 @@ async function init() {
   await loadLanguage(state.settings.language);
   syncLangButtons(state.settings.language);
 
+  richEditor = new RichEditor(dom.editorSurface, dom.richToolbar, ({ html, text }) => {
+    if (!state.activePageId) return;
+    schedulePageAutosave(state.activePageId, dom.editorTitle.value, text, html, onAutosaveStatus);
+  });
+
   await loadInitialWorkspace();
   applyTheme(state.settings.theme);
   await loadLanguage(state.settings.language);
@@ -506,18 +620,14 @@ async function init() {
 
   dom.settingsVersionLabel.textContent = `v${formatNumber(state.appVersion)}`;
   renderAll();
-
-  // Hide splash smoothly once workspace is ready
   requestAnimationFrame(() => dom.splash.classList.add("hidden"));
 
-  // Auto-open bilingual "What's New" once per version upgrade
   if (state.settings.last_seen_version !== state.appVersion) {
     state.settings.last_seen_version = state.appVersion;
     persistSettings();
     openWhatsNew();
   }
 
-  // Query updater status
   if (isTauriRuntime()) {
     try {
       const status = await invoke("get_updater_status");
@@ -529,7 +639,6 @@ async function init() {
     }
   }
 
-  // Primary nav listeners
   dom.primaryNav.querySelectorAll(".nav-item").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activePageId = null;
@@ -542,31 +651,38 @@ async function init() {
   dom.btnSettingsWhatsNew.addEventListener("click", openWhatsNew);
   dom.btnAddNotebook.addEventListener("click", handleCreateNotebook);
   dom.btnNewNote.addEventListener("click", () => handleCreatePage());
+  dom.btnTemplates.addEventListener("click", openTemplates);
   dom.btnToggleCards.addEventListener("click", () => {
     state.activePageId = null;
     renderAll();
   });
 
-  // Editor autosave + auto-BiDi
-  const onEditorInput = () => {
+  dom.editorTitle.addEventListener("input", () => {
     if (!state.activePageId) return;
-    const fallbackDir = getLang() === "fa" ? "rtl" : "ltr";
-    dom.editorTitle.dir = detectDirection(dom.editorTitle.value, fallbackDir);
-    dom.editorBody.dir = detectDirection(dom.editorBody.value, fallbackDir);
-    renderBidiPreview(dom.bidiPreviewContent, dom.editorBody.value, fallbackDir);
+    dom.editorTitle.dir = detectDirection(dom.editorTitle.value, getLang() === "fa" ? "rtl" : "ltr");
+    schedulePageAutosave(
+      state.activePageId,
+      dom.editorTitle.value,
+      richEditor.getPlainText(),
+      richEditor.getHtml(),
+      onAutosaveStatus
+    );
+  });
 
-    schedulePageAutosave(state.activePageId, dom.editorTitle.value, dom.editorBody.value, (status) => {
-      const text = status === "saving" ? t("editor.saving") : t("editor.saved");
-      dom.saveIndicator.textContent = text;
-      dom.saveIndicator.classList.toggle("saving", status === "saving");
-      dom.titlebarSaveBadge.textContent = text;
-      dom.titlebarSaveBadge.classList.remove("hidden");
-      renderCards();
-      renderTree();
-    });
-  };
-  dom.editorTitle.addEventListener("input", onEditorInput);
-  dom.editorBody.addEventListener("input", onEditorInput);
+  dom.editorTagInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault();
+      const raw = dom.editorTagInput.value.replaceAll(",", "").trim().replace(/^#/, "");
+      dom.editorTagInput.value = "";
+      if (!raw || !state.activePageId) return;
+      const page = state.pages.find((p) => p.id === state.activePageId);
+      if (!page) return;
+      const existing = page.tags || [];
+      if (!existing.includes(raw)) {
+        updatePageTags(page, [...existing, raw]);
+      }
+    }
+  });
 
   dom.btnFavPage.addEventListener("click", async () => {
     const page = state.pages.find((p) => p.id === state.activePageId);
@@ -586,7 +702,7 @@ async function init() {
     renderAll();
   });
 
-  // Live FTS5 search
+  // Live instant FTS5 search
   let searchDebounce = null;
   dom.searchInput.addEventListener("input", () => {
     clearTimeout(searchDebounce);
@@ -596,17 +712,19 @@ async function init() {
       if (!q) {
         state.searchHits = null;
       } else if (isTauriRuntime()) {
-        state.searchHits = await invoke("search_pages", { query: q });
+        state.searchHits = await invoke("search_pages", {
+          query: q,
+          tag: state.activeView === "tag" ? state.activeTag : null,
+        });
       } else {
         state.searchHits = state.pages
           .filter((p) => p.title.toLowerCase().includes(q.toLowerCase()) || p.content.toLowerCase().includes(q.toLowerCase()))
-          .map((p) => ({ page_id: p.id }));
+          .map((p) => ({ page_id: p.id, snippet: p.excerpt }));
       }
       renderCards();
-    }, 150);
+    }, 120);
   });
 
-  // Theme & Language settings
   dom.themeSwitch.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", async () => {
       state.settings.theme = btn.dataset.themeVal;
@@ -625,7 +743,6 @@ async function init() {
     });
   });
 
-  // Background FTS5 rebuild with progress event
   await listen("notera://index-progress", (event) => {
     const { indexed, total, done } = event.payload || {};
     dom.indexProgressTrack.classList.remove("hidden");
@@ -642,13 +759,11 @@ async function init() {
     else showToast(t("toasts.indexRebuilt"));
   });
 
-  // Lazy-loaded Updater
   dom.btnCheckUpdates.addEventListener("click", async () => {
     const mod = await import("./updater.js");
     await mod.openUpdaterFlow(showToast);
   });
 
-  // Global keyboard shortcuts (Ctrl+K Command Palette, Ctrl+N New Note)
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();

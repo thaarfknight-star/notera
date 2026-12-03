@@ -6,11 +6,13 @@
     "favorites": "علاقه‌مندی‌ها",
     "trash": "سطل زباله",
     "notebooks": "دفترچه‌ها",
+    "tags": "برچسب‌ها",
     "settings": "تنظیمات",
     "whatsNew": "تغییرات نسخه"
   },
   "actions": {
     "newNote": "یادداشت جدید",
+    "templates": "قالب‌ها",
     "newNotebook": "دفترچه جدید",
     "newSection": "بخش جدید",
     "newPage": "صفحه جدید",
@@ -27,16 +29,16 @@
     "rebuildIndex": "بازسازی ایندکس جستجو"
   },
   "search": {
-    "placeholder": "جستجو در جزوه‌ها...",
+    "placeholder": "جستجوی لحظه‌ای در جزوه‌ها...",
     "palettePlaceholder": "جستجوی سریع جزوه یا دستور...",
     "noResults": "موردی پیدا نشد."
   },
   "editor": {
     "titlePlaceholder": "عنوان جزوه...",
-    "bodyPlaceholder": "شروع به نوشتن جزوه کنید... (تشخیص راست‌به‌چپ و چپ‌به‌راست به‌صورت خودکار برای هر پاراگراف انجام می‌شود)",
+    "bodyPlaceholder": "شروع به نوشتن کنید... می‌توانید تصویر را مستقیم پیست (Ctrl+V) یا درگ کنید.",
+    "addTagPlaceholder": "+ افزودن تگ (Enter)",
     "saved": "ذخیره شد",
     "saving": "در حال ذخیره...",
-    "bidiTitle": "پیش‌نمایش خودکار دوجهته (RTL/LTR)",
     "emptyTitle": "یک جزوه انتخاب کنید یا یادداشت جدید بسازید."
   },
   "settings": {
@@ -76,6 +78,7 @@
     "restored": "از سطل زباله بازیابی شد",
     "deleted": "حذف شد",
     "reordered": "چیدمان جدید ذخیره شد",
-    "indexRebuilt": "ایندکس جستجو بازسازی شد"
+    "indexRebuilt": "ایندکس جستجو بازسازی شد",
+    "tagUpdated": "تگ‌ها ذخیره شدند"
   }
 }

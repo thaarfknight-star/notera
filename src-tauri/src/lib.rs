@@ -4,7 +4,8 @@ mod updater;
 
 use db::Database;
 use models::{
-    AppSettings, IndexProgressPayload, Notebook, Page, SearchHit, Section, WorkspaceSnapshot,
+    AppSettings, IndexProgressPayload, Notebook, Page, SearchHit, Section, TagInfo,
+    WorkspaceSnapshot,
 };
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -122,13 +123,19 @@ fn create_page(
     section_id: String,
     title: String,
     content: String,
+    content_html: Option<String>,
     state: State<'_, DbState>,
 ) -> Result<Page, String> {
     let mut db = state
         .conn
         .lock()
         .map_err(|_| "DB lock poisoned".to_string())?;
-    db.create_page(&section_id, &title, &content)
+    db.create_page(
+        &section_id,
+        &title,
+        &content,
+        content_html.as_deref().unwrap_or(""),
+    )
 }
 
 #[tauri::command]
@@ -136,13 +143,28 @@ fn update_page(
     id: String,
     title: String,
     content: String,
+    content_html: Option<String>,
     state: State<'_, DbState>,
 ) -> Result<String, String> {
     let mut db = state
         .conn
         .lock()
         .map_err(|_| "DB lock poisoned".to_string())?;
-    db.update_page(&id, &title, &content)
+    db.update_page(&id, &title, &content, content_html.as_deref().unwrap_or(""))
+}
+
+#[tauri::command]
+fn set_page_tags(
+    page_id: String,
+    tags: Vec<String>,
+    state: State<'_, DbState>,
+) -> Result<Vec<TagInfo>, String> {
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    db.set_page_tags(&page_id, &tags)?;
+    db.list_tags()
 }
 
 #[tauri::command]
@@ -186,12 +208,16 @@ fn reorder_pages(
 }
 
 #[tauri::command]
-fn search_pages(query: String, state: State<'_, DbState>) -> Result<Vec<SearchHit>, String> {
+fn search_pages(
+    query: String,
+    tag: Option<String>,
+    state: State<'_, DbState>,
+) -> Result<Vec<SearchHit>, String> {
     let db = state
         .conn
         .lock()
         .map_err(|_| "DB lock poisoned".to_string())?;
-    db.search_pages(&query)
+    db.search_pages(&query, tag.as_deref())
 }
 
 #[tauri::command]
@@ -248,7 +274,6 @@ pub fn run() {
                 db_path,
             });
 
-            // Register Tauri v2 updater plugin non-fatally so local dev or unsigned builds still launch.
             let updater_ok = app
                 .handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())
@@ -269,6 +294,7 @@ pub fn run() {
             reorder_sections,
             create_page,
             update_page,
+            set_page_tags,
             toggle_favorite,
             set_trashed,
             delete_page_permanently,
