@@ -1,10 +1,8 @@
 use crate::models::{UpdateCheckResult, UpdateProgressPayload, UpdaterStatus};
 use futures_util::StreamExt;
-use notera_installer_core::{
-    crypto::{sha256_file_hex, verify_minisign_file},
-    is_newer_version,
-};
+use notera_installer_core::{compare_semver, crypto::verify_downloaded_artifact};
 use serde::Deserialize;
+use std::cmp::Ordering as CmpOrdering;
 use std::collections::HashMap;
 use std::io::Write;
 use std::process::Command;
@@ -22,7 +20,7 @@ struct UpdateFeedPlatform {
     url: String,
     signature: String,
     #[serde(default)]
-    sha256: Option<String>,
+    sha256: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -91,7 +89,7 @@ pub async fn check_updates(
 
     let feed = fetch_feed().await?;
     let remote = feed.version.trim_start_matches('v').to_string();
-    if is_newer_version(&current_version, &remote) {
+    if compare_semver(&current_version, &remote) == CmpOrdering::Less {
         Ok(UpdateCheckResult {
             available: true,
             current_version,
@@ -122,7 +120,7 @@ pub async fn download_and_install_update(
     let current_version = app.package_info().version.to_string();
     let feed = fetch_feed().await?;
     let remote = feed.version.trim_start_matches('v').to_string();
-    if !is_newer_version(&current_version, &remote) {
+    if compare_semver(&current_version, &remote) != CmpOrdering::Less {
         return Err("Already up to date.".to_string());
     }
 
@@ -191,18 +189,14 @@ pub async fn download_and_install_update(
         },
     );
 
-    if let Some(expected_sha) = &platform.sha256 {
-        let actual_sha = sha256_file_hex(&temp_setup)
-            .map_err(|e| format!("SHA-256 verification failed: {e}"))?;
-        if !actual_sha.eq_ignore_ascii_case(expected_sha.trim()) {
-            let _ = std::fs::remove_file(&temp_setup);
-            return Err("Downloaded installer SHA-256 mismatch — aborted.".to_string());
-        }
-    }
-
-    if let Err(err) = verify_minisign_file(&temp_setup, &platform.signature, EMBEDDED_PUBKEY) {
+    if let Err(err) = verify_downloaded_artifact(
+        &temp_setup,
+        &platform.sha256,
+        &platform.signature,
+        EMBEDDED_PUBKEY,
+    ) {
         let _ = std::fs::remove_file(&temp_setup);
-        return Err(format!("Signature verification failed — aborted: {err}"));
+        return Err(format!("Update verification failed — aborted: {err}"));
     }
 
     let _ = app.emit(
