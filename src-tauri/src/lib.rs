@@ -14,8 +14,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use updater::{
-    check_updates, download_and_install_update, get_updater_status, list_system_printers,
-    restart_app, save_exported_file_dialog, UpdaterState,
+    check_updates, download_and_install_update, get_updater_status, restart_app, UpdaterState,
 };
 
 struct DbState {
@@ -704,6 +703,8 @@ pub fn run() {
             check_updates,
             download_and_install_update,
             restart_app,
+            list_system_printers,
+            save_exported_file_dialog,
         ]);
 
     if let Err(err) = builder.run(tauri::generate_context!()) {
