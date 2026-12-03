@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0] — Phase 5: Encrypted Sections, Backup/Restore ZIP, Audio, Math Equations & Signed Auto-Updater
+### English
+- AES-256-GCM + PBKDF2-HMAC-SHA256 password-locked Encrypted Sections (`src-tauri/src/crypto.rs`, SQLite migration v4).
+- One-click Workspace Backup & Restore ZIP (`backup_workspace_zip`, `restore_workspace_zip`).
+- Offline Lecture Audio Recording (`src/js/audio.js`) and Offline LaTeX Math Equations (`src/js/math.js`).
+- First cryptographically signed Tauri v2 release with bilingual `latest.json` & `update-feed.json`.
+
+### فارسی
+- بخش‌های رمزنگاری‌شده با قفل رمز عبور AES-256-GCM در Rust و مایگریشن SQLite نسخه ۴.
+- بکاپ و بازیابی کامل دیتابیس در قالب فایل ZIP از بخش تنظیمات.
+- ضبط صدای آفلاین داخل هر جزوه و درج فرمول‌های ریاضی LaTeX.
+- اولین ریلیز با امضای دیجیتال کامل آپدیتر Tauri v2.
+
 ## [0.4.0] — Phase 4: PDF Printout, Ink Annotation, Print Preview & Updater Signing Fix
 ### English
 - PDF Printout mode (`pick_pdf_printout_dialog`) + Vector Ink Annotation overlay (`Pen`, `Highlighter`, `Eraser`, color swatches, stroke width) saved in SQLite migration v3 (`ink_json`, `printout_json`).

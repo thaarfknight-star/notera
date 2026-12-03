@@ -16,6 +16,8 @@ pub struct Section {
     pub notebook_id: String,
     pub title: String,
     pub color: String,
+    #[serde(default)]
+    pub is_locked: bool,
     pub position: i64,
     pub created_at: String,
     pub updated_at: String,
@@ -36,6 +38,8 @@ pub struct Page {
     pub ink_json: String,
     #[serde(default)]
     pub printout_json: String,
+    #[serde(default)]
+    pub audio_json: String,
     pub is_favorite: bool,
     pub is_trashed: bool,
     pub position: i64,

@@ -2,10 +2,11 @@
 """Publish draft GitHub Release created by tauri-action and upload latest.json + bilingual update-feed.json."""
 import json
 import os
+import re
 import sys
 import urllib.request
-import urllib.error
 from datetime import datetime, timezone
+from pathlib import Path
 
 OWNER_REPO = os.environ.get("GITHUB_REPOSITORY", "thaarfknight-star/notera")
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
@@ -28,6 +29,18 @@ def gh_api(method, path, payload=None, content_type="application/json", raw_byte
     with urllib.request.urlopen(req, timeout=30) as r:
         body = r.read().decode("utf-8")
         return json.loads(body) if body else {}
+
+def extract_changelog_bullets(version: str):
+    cl_path = Path("src/js/changelog.js")
+    if not cl_path.exists():
+        return [f"Notera v{version} release."], [f"نسخه v{version} برنامه Notera منتشر شد."]
+    src = cl_path.read_text(encoding="utf-8")
+    m = re.search(rf'version:\s*"{re.escape(version)}"[\s\S]*?en:\s*\[([\s\S]*?)\],\s*fa:\s*\[([\s\S]*?)\]', src)
+    if not m:
+        return [f"Notera v{version} release."], [f"نسخه v{version} برنامه Notera منتشر شد."]
+    en_items = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
+    fa_items = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2))
+    return en_items or [f"Notera v{version} release."], fa_items or [f"نسخه v{version} برنامه Notera منتشر شد."]
 
 def main() -> int:
     if not TAG or not TOKEN:
@@ -61,13 +74,13 @@ def main() -> int:
         print("ERROR: REQUIRE_UPDATER_SIGNATURE=1 but signature is empty!", file=sys.stderr)
         return 1
 
-    notes_en = f"Notera v{version} release."
-    notes_fa = f"نسخه v{version} برنامه Notera منتشر شد."
+    en_items, fa_items = extract_changelog_bullets(version)
+    notes_combined = "## EN\n" + "\n".join(f"- {x}" for x in en_items) + "\n\n## FA\n" + "\n".join(f"- {x}" for x in fa_items)
     pub_date = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     latest = {
         "version": version,
-        "notes": f"## EN\n- {notes_en}\n\n## FA\n- {notes_fa}",
+        "notes": notes_combined,
         "pub_date": pub_date,
         "platforms": {
             "windows-x86_64": {
@@ -82,10 +95,9 @@ def main() -> int:
         "published_at": pub_date,
         "download_url": exe_asset["browser_download_url"],
         "signed": bool(signature),
-        "notes_i18n": {"en": [notes_en], "fa": [notes_fa]},
+        "notes_i18n": {"en": en_items, "fa": fa_items},
     }
 
-    # Replace existing manifest assets if re-running
     for fname, obj in [("latest.json", latest), ("update-feed.json", feed)]:
         for existing in assets:
             if existing["name"] == fname:
@@ -94,14 +106,13 @@ def main() -> int:
         gh_api("POST", f"{upload_base}?name={fname}", content_type="application/json", raw_bytes=raw)
         print(f"Uploaded {fname}")
 
-    # Publish the draft release
     gh_api("PATCH", f"/repos/{OWNER_REPO}/releases/{rel_id}", {
         "draft": False,
         "prerelease": False,
         "name": f"Notera v{version}",
-        "body": f"## Notera v{version}\n\n- Windows NSIS Installer: `{exe_asset['name']}` ({exe_asset['size']:,} bytes)\n- Signed Updater Artifact: `{bool(signature)}`",
+        "body": f"## Notera v{version}\n\n{notes_combined}\n\n---\n- Windows NSIS Installer: `{exe_asset['name']}` ({exe_asset['size']:,} bytes)\n- Signed Updater Artifact: `{bool(signature)}`",
     })
-    print(f"Published Notera {TAG} successfully.")
+    print(f"Published Notera {TAG} successfully (signed={bool(signature)}).")
     return 0
 
 if __name__ == "__main__":

@@ -865,6 +865,7 @@ mod tests {
             tags: vec!["الگوریتم".into()],
             ink_json: String::new(),
             printout_json: String::new(),
+            audio_json: String::new(),
             is_favorite: false,
             is_trashed: false,
             position: 0,

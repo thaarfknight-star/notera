@@ -3,6 +3,25 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.5.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Encrypted Sections: lock/unlock any section with a password using AES-256-GCM + PBKDF2-HMAC-SHA256 in Rust.",
+      "One-click Workspace Backup & Restore ZIP in Settings (flushes SQLite WAL cleanly).",
+      "Offline Lecture Audio Recording (🎙️) saved per page with inline playback.",
+      "Offline LaTeX Math Equations (∑ Math) with live preview and crisp typographic rendering.",
+      "First cryptographically signed Notera release with full Tauri v2 auto-updater verification."
+    ],
+    fa: [
+      "بخش‌های رمزنگاری‌شده (قفل رمز عبور): قفل و رمزگشایی هر بخش با الگوریتم AES-256-GCM و PBKDF2 در Rust.",
+      "پشتیبان‌گیری و بازیابی کامل کل جزوه‌ها با یک کلیک در قالب فایل ZIP از بخش تنظیمات.",
+      "ضبط صدای کلاس (🎙️) به‌صورت آفلاین داخل هر صفحه با پخش‌کننده داخلی.",
+      "درج فرمول‌های ریاضی (∑ Math با سینتکس LaTeX) با پیش‌نمایش زنده و ۱۰۰٪ آفلاین.",
+      "اولین نسخه با امضای دیجیتال کامل آپدیتر Tauri v2 برای به‌روزرسانی خودکار بی‌خطا."
+    ]
+  },
+  {
     version: "0.4.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",

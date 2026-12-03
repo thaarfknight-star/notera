@@ -184,6 +184,30 @@ impl Database {
                 .map_err(|e| format!("commit migration v3 failed: {e}"))?;
         }
 
+        if current_version < 4 {
+            let tx = self
+                .conn
+                .transaction()
+                .map_err(|e| format!("migration v4 tx failed: {e}"))?;
+
+            tx.execute_batch(
+                "ALTER TABLE sections ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0;
+                 ALTER TABLE sections ADD COLUMN lock_salt TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE sections ADD COLUMN lock_verifier TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE pages ADD COLUMN audio_json TEXT NOT NULL DEFAULT '';",
+            )
+            .map_err(|e| format!("migration v4 failed: {e}"))?;
+
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (4, ?1)",
+                params![now_iso()],
+            )
+            .map_err(|e| format!("record migration v4 failed: {e}"))?;
+
+            tx.commit()
+                .map_err(|e| format!("commit migration v4 failed: {e}"))?;
+        }
+
         Ok(())
     }
 
@@ -268,7 +292,7 @@ impl Database {
         let mut sec_stmt = self
             .conn
             .prepare(
-                "SELECT id, notebook_id, title, color, position, created_at, updated_at
+                "SELECT id, notebook_id, title, color, is_locked, position, created_at, updated_at
                  FROM sections ORDER BY notebook_id ASC, position ASC, created_at ASC",
             )
             .map_err(|e| format!("prepare sections failed: {e}"))?;
@@ -280,9 +304,10 @@ impl Database {
                     notebook_id: row.get(1)?,
                     title: row.get(2)?,
                     color: row.get(3)?,
-                    position: row.get(4)?,
-                    created_at: row.get(5)?,
-                    updated_at: row.get(6)?,
+                    is_locked: row.get::<_, i64>(4)? != 0,
+                    position: row.get(5)?,
+                    created_at: row.get(6)?,
+                    updated_at: row.get(7)?,
                 })
             })
             .map_err(|e| format!("query sections failed: {e}"))?
@@ -307,7 +332,7 @@ impl Database {
         let mut page_stmt = self
             .conn
             .prepare(
-                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at, ink_json, printout_json
+                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at, ink_json, printout_json, audio_json
                  FROM pages ORDER BY section_id ASC, position ASC, updated_at DESC",
             )
             .map_err(|e| format!("prepare pages failed: {e}"))?;
@@ -328,6 +353,7 @@ impl Database {
                     position: row.get(8)?,
                     ink_json: row.get(11)?,
                     printout_json: row.get(12)?,
+                    audio_json: row.get(13)?,
                     created_at: row.get(9)?,
                     updated_at: row.get(10)?,
                 })
@@ -365,7 +391,7 @@ impl Database {
         }
         self.conn
             .query_row(
-                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at, ink_json, printout_json
+                "SELECT id, section_id, title, content, content_html, excerpt, is_favorite, is_trashed, position, created_at, updated_at, ink_json, printout_json, audio_json
                  FROM pages WHERE id = ?1",
                 params![page_id],
                 |row| {
@@ -382,6 +408,7 @@ impl Database {
                         position: row.get(8)?,
                         ink_json: row.get(11)?,
                         printout_json: row.get(12)?,
+                        audio_json: row.get(13)?,
                         created_at: row.get(9)?,
                         updated_at: row.get(10)?,
                     })
@@ -586,6 +613,7 @@ impl Database {
             notebook_id: notebook_id.to_string(),
             title: clean_title.to_string(),
             color: clean_color.to_string(),
+            is_locked: false,
             position: next_pos,
             created_at: now.clone(),
             updated_at: now,
@@ -694,6 +722,7 @@ impl Database {
             tags: Vec::new(),
             ink_json: String::new(),
             printout_json: String::new(),
+            audio_json: String::new(),
             is_favorite: false,
             is_trashed: false,
             position: next_pos,
@@ -738,6 +767,150 @@ impl Database {
         tx.commit()
             .map_err(|e| format!("commit update page failed: {e}"))?;
         Ok(now)
+    }
+
+    pub fn save_page_audio(&mut self, page_id: &str, audio_json: &str) -> Result<String, String> {
+        let now = now_iso();
+        self.conn
+            .execute(
+                "UPDATE pages SET audio_json = ?1, updated_at = ?2 WHERE id = ?3",
+                params![audio_json, now, page_id],
+            )
+            .map_err(|e| format!("save audio failed: {e}"))?;
+        Ok(now)
+    }
+
+    pub fn lock_section(&mut self, section_id: &str, password: &str) -> Result<(), String> {
+        if password.len() < 4 {
+            return Err("Password must be at least 4 characters.".to_string());
+        }
+        let salt = crate::crypto::generate_salt();
+        let key = crate::crypto::derive_key(password, &salt)?;
+        let verifier = crate::crypto::make_verifier(&key);
+
+        let rows: Vec<(String, String, String, String, String, String)> = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT id, content, content_html, ink_json, printout_json, audio_json FROM pages WHERE section_id = ?1")
+                .map_err(|e| format!("select section pages failed: {e}"))?;
+            let collected = stmt
+                .query_map(params![section_id], |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                    ))
+                })
+                .map_err(|e| format!("query section pages failed: {e}"))?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| format!("collect section pages failed: {e}"))?;
+            collected
+        };
+
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("tx failed: {e}"))?;
+        for (pid, content, html, ink, printout, audio) in rows {
+            let e_content = crate::crypto::encrypt_string(&content, &key)?;
+            let e_html = crate::crypto::encrypt_string(&html, &key)?;
+            let e_ink = crate::crypto::encrypt_string(&ink, &key)?;
+            let e_printout = crate::crypto::encrypt_string(&printout, &key)?;
+            let e_audio = crate::crypto::encrypt_string(&audio, &key)?;
+            tx.execute(
+                "UPDATE pages SET content = ?1, content_html = ?2, excerpt = '🔒 Encrypted', ink_json = ?3, printout_json = ?4, audio_json = ?5 WHERE id = ?6",
+                params![e_content, e_html, e_ink, e_printout, e_audio, pid],
+            )
+            .map_err(|e| format!("encrypt page failed: {e}"))?;
+            tx.execute("DELETE FROM pages_fts WHERE page_id = ?1", params![pid])
+                .map_err(|e| format!("clear fts on lock failed: {e}"))?;
+        }
+        tx.execute(
+            "UPDATE sections SET is_locked = 1, lock_salt = ?1, lock_verifier = ?2, updated_at = ?3 WHERE id = ?4",
+            params![salt, verifier, now_iso(), section_id],
+        )
+        .map_err(|e| format!("mark section locked failed: {e}"))?;
+        tx.commit().map_err(|e| format!("commit lock failed: {e}"))
+    }
+
+    pub fn unlock_section(&mut self, section_id: &str, password: &str) -> Result<(), String> {
+        let (salt, stored_verifier): (String, String) = self
+            .conn
+            .query_row(
+                "SELECT lock_salt, lock_verifier FROM sections WHERE id = ?1 AND is_locked = 1",
+                params![section_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(|_| "Section is not locked.".to_string())?;
+
+        let key = crate::crypto::derive_key(password, &salt)?;
+        if crate::crypto::make_verifier(&key) != stored_verifier {
+            return Err("Incorrect password.".to_string());
+        }
+
+        let rows: Vec<(String, String, String, String, String, String, String)> = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT id, title, content, content_html, ink_json, printout_json, audio_json FROM pages WHERE section_id = ?1")
+                .map_err(|e| format!("select locked pages failed: {e}"))?;
+            let collected = stmt
+                .query_map(params![section_id], |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                    ))
+                })
+                .map_err(|e| format!("query locked pages failed: {e}"))?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| format!("collect locked pages failed: {e}"))?;
+            collected
+        };
+
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("tx failed: {e}"))?;
+        for (pid, title, content, html, ink, printout, audio) in rows {
+            let d_content = crate::crypto::decrypt_string(&content, &key)?;
+            let d_html = crate::crypto::decrypt_string(&html, &key)?;
+            let d_ink = crate::crypto::decrypt_string(&ink, &key)?;
+            let d_printout = crate::crypto::decrypt_string(&printout, &key)?;
+            let d_audio = crate::crypto::decrypt_string(&audio, &key)?;
+            let excerpt = build_excerpt(&d_content);
+            tx.execute(
+                "UPDATE pages SET content = ?1, content_html = ?2, excerpt = ?3, ink_json = ?4, printout_json = ?5, audio_json = ?6 WHERE id = ?7",
+                params![d_content, d_html, excerpt, d_ink, d_printout, d_audio, pid],
+            )
+            .map_err(|e| format!("decrypt page failed: {e}"))?;
+            tx.execute("DELETE FROM pages_fts WHERE page_id = ?1", params![pid])
+                .map_err(|e| format!("fts clear failed: {e}"))?;
+            tx.execute(
+                "INSERT INTO pages_fts (page_id, title, content) VALUES (?1, ?2, ?3)",
+                params![pid, title, d_content],
+            )
+            .map_err(|e| format!("fts restore failed: {e}"))?;
+        }
+        tx.execute(
+            "UPDATE sections SET is_locked = 0, lock_salt = '', lock_verifier = '', updated_at = ?1 WHERE id = ?2",
+            params![now_iso(), section_id],
+        )
+        .map_err(|e| format!("mark section unlocked failed: {e}"))?;
+        tx.commit()
+            .map_err(|e| format!("commit unlock failed: {e}"))
+    }
+
+    pub fn checkpoint_wal(&self) -> Result<(), String> {
+        self.conn
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .map_err(|e| format!("wal checkpoint failed: {e}"))
     }
 
     pub fn save_page_annotations(

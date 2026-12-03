@@ -28,7 +28,9 @@
     "restartNow": "Restart Notera",
     "rebuildIndex": "Rebuild Search Index",
     "import": "Import",
-    "export": "Export"
+    "export": "Export",
+    "backupZip": "Backup ZIP",
+    "restoreZip": "Restore ZIP"
   },
   "search": {
     "placeholder": "Instant search notes...",
@@ -60,7 +62,9 @@
     "upToDate": "You are on the latest version.",
     "updateAvailable": "New update available",
     "downloading": "Downloading update...",
-    "installedRestart": "Update installed. Restart Notera to apply."
+    "installedRestart": "Update installed. Restart Notera to apply.",
+    "backupTitle": "Backup & Restore (ZIP)",
+    "backupDesc": "Export your entire SQLite notebook database to a portable ZIP archive or restore a previous backup."
   },
   "changelog": {
     "title": "What's New in Notera",

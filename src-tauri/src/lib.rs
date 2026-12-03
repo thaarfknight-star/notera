@@ -1,3 +1,4 @@
+mod crypto;
 mod db;
 mod io;
 mod models;
@@ -336,6 +337,155 @@ async fn export_page_dialog(
 }
 
 #[tauri::command]
+fn save_page_audio(
+    page_id: String,
+    audio_json: String,
+    state: State<'_, DbState>,
+) -> Result<String, String> {
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    db.save_page_audio(&page_id, &audio_json)
+}
+
+#[tauri::command]
+fn lock_section(
+    app: AppHandle,
+    section_id: String,
+    password: String,
+    state: State<'_, DbState>,
+) -> Result<WorkspaceSnapshot, String> {
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    db.lock_section(&section_id, &password)?;
+    db.load_workspace(&app.package_info().version.to_string())
+}
+
+#[tauri::command]
+fn unlock_section(
+    app: AppHandle,
+    section_id: String,
+    password: String,
+    state: State<'_, DbState>,
+) -> Result<WorkspaceSnapshot, String> {
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    db.unlock_section(&section_id, &password)?;
+    db.load_workspace(&app.package_info().version.to_string())
+}
+
+#[tauri::command]
+async fn backup_workspace_zip(
+    app: AppHandle,
+    state: State<'_, DbState>,
+) -> Result<Option<String>, String> {
+    {
+        let db = state
+            .conn
+            .lock()
+            .map_err(|_| "DB lock poisoned".to_string())?;
+        db.checkpoint_wal()?;
+    }
+    let db_path = state.db_path.clone();
+    let version = app.package_info().version.to_string();
+
+    let target = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_file_name("notera-backup.zip")
+            .add_filter("ZIP Archive", &["zip"])
+            .save_file()
+    })
+    .await
+    .map_err(|e| format!("backup dialog failed: {e}"))?;
+
+    let Some(out_path) = target else {
+        return Ok(None);
+    };
+    let out_str = out_path.display().to_string();
+
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        use std::io::Write;
+        let db_bytes = std::fs::read(&db_path).map_err(|e| format!("read db failed: {e}"))?;
+        let file =
+            std::fs::File::create(&out_path).map_err(|e| format!("create zip failed: {e}"))?;
+        let mut z = zip::ZipWriter::new(file);
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        z.start_file("notera.db", opts).map_err(|e| e.to_string())?;
+        z.write_all(&db_bytes).map_err(|e| e.to_string())?;
+        let meta = serde_json::json!({
+            "app": "Notera",
+            "version": version,
+            "created_at": chrono::Utc::now().to_rfc3339(),
+        });
+        z.start_file("backup-meta.json", opts)
+            .map_err(|e| e.to_string())?;
+        z.write_all(meta.to_string().as_bytes())
+            .map_err(|e| e.to_string())?;
+        z.finish().map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("backup thread failed: {e}"))??;
+
+    Ok(Some(out_str))
+}
+
+#[tauri::command]
+async fn restore_workspace_zip(
+    app: AppHandle,
+    state: State<'_, DbState>,
+) -> Result<Option<WorkspaceSnapshot>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .add_filter("ZIP Archive", &["zip"])
+            .pick_file()
+    })
+    .await
+    .map_err(|e| format!("restore dialog failed: {e}"))?;
+
+    let Some(zip_path) = picked else {
+        return Ok(None);
+    };
+
+    let db_bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        use std::io::Read;
+        let f =
+            std::fs::File::open(&zip_path).map_err(|e| format!("open backup zip failed: {e}"))?;
+        let mut archive = zip::ZipArchive::new(f).map_err(|e| format!("invalid zip: {e}"))?;
+        let mut entry = archive
+            .by_name("notera.db")
+            .map_err(|_| "Invalid Notera backup: missing notera.db".to_string())?;
+        let mut buf = Vec::new();
+        entry
+            .read_to_end(&mut buf)
+            .map_err(|e| format!("read notera.db failed: {e}"))?;
+        if !buf.starts_with(b"SQLite format 3") {
+            return Err("Invalid SQLite database inside backup archive.".to_string());
+        }
+        Ok(buf)
+    })
+    .await
+    .map_err(|e| format!("restore thread failed: {e}"))??;
+
+    let db_path = state.db_path.clone();
+    let mut guard = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    let _ = guard.checkpoint_wal();
+    std::fs::write(&db_path, &db_bytes).map_err(|e| format!("write restored db failed: {e}"))?;
+    *guard = Database::open(&db_path)?;
+    let snap = guard.load_workspace(&app.package_info().version.to_string())?;
+    Ok(Some(snap))
+}
+
+#[tauri::command]
 fn save_page_annotations(
     page_id: String,
     ink_json: String,
@@ -453,6 +603,11 @@ pub fn run() {
             export_page_dialog,
             save_page_annotations,
             pick_pdf_printout_dialog,
+            save_page_audio,
+            lock_section,
+            unlock_section,
+            backup_workspace_zip,
+            restore_workspace_zip,
             rebuild_search_index,
             save_settings,
             get_updater_status,
