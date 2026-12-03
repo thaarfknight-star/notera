@@ -557,6 +557,99 @@ fn save_settings(settings: AppSettings, state: State<'_, DbState>) -> Result<(),
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[derive(Debug, Clone, serde::Serialize)]
+struct PrinterInfo {
+    name: String,
+    is_default: bool,
+    status: String,
+}
+
+#[tauri::command]
+async fn list_system_printers() -> Result<Vec<PrinterInfo>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let script = "Get-CimInstance -ClassName Win32_Printer | Select-Object Name, Default, PrinterStatus | ConvertTo-Json -Compress";
+            if let Ok(output) = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-NonInteractive", "-Command", script])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+            {
+                if output.status.success() {
+                    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    if !text.is_empty() {
+                        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
+                            let arr: Vec<&serde_json::Value> = match &val {
+                                serde_json::Value::Array(items) => items.iter().collect(),
+                                obj @ serde_json::Value::Object(_) => vec![obj],
+                                _ => Vec::new(),
+                            };
+                            let mut printers: Vec<PrinterInfo> = arr
+                                .into_iter()
+                                .filter_map(|item| {
+                                    let name = item.get("Name")?.as_str()?.trim().to_string();
+                                    if name.is_empty() {
+                                        return None;
+                                    }
+                                    let is_default = item
+                                        .get("Default")
+                                        .and_then(|v| v.as_bool())
+                                        .unwrap_or(false);
+                                    Some(PrinterInfo {
+                                        name,
+                                        is_default,
+                                        status: "Ready".to_string(),
+                                    })
+                                })
+                                .collect();
+                            if !printers.is_empty() {
+                                printers.sort_by(|a, b| {
+                                    b.is_default.cmp(&a.is_default).then(a.name.cmp(&b.name))
+                                });
+                                return Ok(printers);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(vec![PrinterInfo {
+            name: "Microsoft Print to PDF".to_string(),
+            is_default: true,
+            status: "Ready".to_string(),
+        }])
+    })
+    .await
+    .map_err(|e| format!("task join error: {e}"))?
+}
+
+#[tauri::command]
+async fn save_exported_file_dialog(
+    default_name: String,
+    ext: String,
+    data_base64: String,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data_base64.trim())
+            .map_err(|e| format!("Invalid export data: {e}"))?;
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter(ext.to_uppercase(), &[ext.as_str()])
+            .set_file_name(&default_name)
+            .save_file()
+        else {
+            return Ok(None);
+        };
+        std::fs::write(&path, bytes).map_err(|e| format!("Failed saving file: {e}"))?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|e| format!("task join error: {e}"))?
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         .setup(|app| {
@@ -572,11 +665,7 @@ pub fn run() {
                 db_path,
             });
 
-            let updater_ok = app
-                .handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())
-                .is_ok();
-            app.manage(UpdaterState::new(updater_ok));
+            app.manage(UpdaterState::new(!updater::EMBEDDED_PUBKEY.is_empty()));
 
             Ok(())
         })
@@ -614,6 +703,8 @@ pub fn run() {
             check_updates,
             download_and_install_update,
             restart_app,
+            list_system_printers,
+            save_exported_file_dialog,
         ]);
 
     if let Err(err) = builder.run(tauri::generate_context!()) {

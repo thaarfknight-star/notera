@@ -1,7 +1,5 @@
 name: CI & Release
 
-# Matches Nodera & Nexora's CI & Release pipeline: CI on every push/PR,
-# automatic versioned tag + Windows NSIS build + GitHub Release + rolling update-feed on main.
 on:
   push:
     branches:
@@ -30,10 +28,10 @@ jobs:
       - name: Install Tauri CLI
         run: npm install
 
-      - name: Syntax-check frontend ES modules
+      - name: Syntax-check frontend & setup ES modules
         shell: bash
         run: |
-          for f in src/js/*.js; do
+          for f in src/js/*.js crates/notera-setup/ui/*.js; do
             node --check "$f"
           done
 
@@ -42,20 +40,15 @@ jobs:
           components: rustfmt, clippy
 
       - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
       - name: Check Rust formatting
-        working-directory: src-tauri
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run Cargo tests
-        working-directory: src-tauri
-        run: cargo test
+        run: cargo test --workspace
 
   prepare-tag:
     if: github.event_name != 'pull_request'
@@ -99,7 +92,7 @@ jobs:
     permissions:
       contents: write
     outputs:
-      signed: ${{ steps.signing.outputs.signed }}
+      signed: ${{ steps.build.outputs.signed }}
 
     steps:
       - uses: actions/checkout@v4
@@ -116,37 +109,27 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
-      - name: Detect updater signing key
-        id: signing
+      - name: Build unified Notera Setup & sign release
+        id: build
         shell: pwsh
         env:
-          SIGN_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:SIGN_KEY)) {
-            echo "signed=false" >> $env:GITHUB_OUTPUT
-            echo "args=--config tauri.unsigned.json" >> $env:GITHUB_OUTPUT
-            '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -Encoding ascii src-tauri/tauri.unsigned.json
-          } else {
-            $cleanKey = ($env:SIGN_KEY -replace '\s+', '')
-            echo "::add-mask::$cleanKey"
-            echo "TAURI_SIGNING_PRIVATE_KEY=$cleanKey" >> $env:GITHUB_ENV
+          ./scripts/build_release.ps1
+          if (Test-Path "dist-release/*.sig") {
             echo "signed=true" >> $env:GITHUB_OUTPUT
-            echo "args=" >> $env:GITHUB_OUTPUT
+          } else {
+            echo "signed=false" >> $env:GITHUB_OUTPUT
           }
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
         with:
-          projectPath: src-tauri
-          args: ${{ steps.signing.outputs.args }}
-          tagName: ${{ needs.prepare-tag.outputs.tag }}
-          releaseName: "Notera v__VERSION__"
-          releaseDraft: true
-          prerelease: false
+          name: notera-windows-release
+          path: dist-release/*
+          if-no-files-found: error
 
   publish:
     if: github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true'
@@ -158,7 +141,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Publish release & update feed
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: notera-windows-release
+          path: dist-release
+
+      - name: Publish GitHub Release & signed update feed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare-tag.outputs.tag }}

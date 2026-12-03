@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish draft GitHub Release created by tauri-action and upload latest.json + bilingual update-feed.json."""
+"""Create/publish GitHub Release for Notera from dist-release/ and upload signed latest.json + bilingual update-feed.json."""
 import json
 import os
 import re
@@ -18,7 +18,9 @@ def gh_api(method, path, payload=None, content_type="application/json", raw_byte
     url = path if path.startswith("https://") else f"https://api.github.com{path}"
     data = raw_bytes if raw_bytes is not None else (json.dumps(payload).encode("utf-8") if payload is not None else None)
     req = urllib.request.Request(
-        url, data=data, method=method,
+        url,
+        data=data,
+        method=method,
         headers={
             "Authorization": f"Bearer {TOKEN}",
             "Accept": "application/vnd.github+json",
@@ -26,7 +28,7 @@ def gh_api(method, path, payload=None, content_type="application/json", raw_byte
             "Content-Type": content_type,
         },
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=60) as r:
         body = r.read().decode("utf-8")
         return json.loads(body) if body else {}
 
@@ -42,78 +44,93 @@ def extract_changelog_bullets(version: str):
     fa_items = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2))
     return en_items or [f"Notera v{version} release."], fa_items or [f"نسخه v{version} برنامه Notera منتشر شد."]
 
+def upload_asset(rel_id: int, upload_base: str, existing_assets: list, name: str, data: bytes, content_type: str):
+    for a in existing_assets:
+        if a["name"] == name:
+            gh_api("DELETE", f"/repos/{OWNER_REPO}/releases/assets/{a['id']}")
+    return gh_api("POST", f"{upload_base}?name={name}", content_type=content_type, raw_bytes=data)
+
 def main() -> int:
     if not TAG or not TOKEN:
         print("TAG and GH_TOKEN are required.", file=sys.stderr)
         return 1
 
     version = TAG.lstrip("v")
+    dist = Path("dist-release")
+    exe_files = sorted(dist.glob("Notera-*-setup.exe"))
+    if not exe_files:
+        print("No Notera-*-setup.exe found in dist-release/.", file=sys.stderr)
+        return 1
+    exe_path = exe_files[0]
+    sig_path = Path(f"{exe_path}.sig")
+    sha_path = Path(f"{exe_path}.sha256")
+
+    signature = sig_path.read_text(encoding="utf-8").strip() if sig_path.exists() else ""
+    sha256 = sha_path.read_text(encoding="utf-8").strip() if sha_path.exists() else ""
+
+    if REQUIRE_SIG and not signature:
+        print("ERROR: REQUIRE_UPDATER_SIGNATURE=1 but .sig file is missing!", file=sys.stderr)
+        return 1
+
+    en_bullets, fa_bullets = extract_changelog_bullets(version)
+    notes_md = "### English\n" + "\n".join(f"- {b}" for b in en_bullets) + "\n\n### فارسی\n" + "\n".join(f"- {b}" for b in fa_bullets)
+
     releases = gh_api("GET", f"/repos/{OWNER_REPO}/releases?per_page=20")
     rel = next((r for r in releases if r.get("tag_name") == TAG), None)
     if not rel:
-        print(f"Draft release for {TAG} not found.", file=sys.stderr)
-        return 1
+        rel = gh_api("POST", f"/repos/{OWNER_REPO}/releases", {
+            "tag_name": TAG,
+            "name": f"Notera {TAG}",
+            "body": notes_md,
+            "draft": False,
+            "prerelease": False,
+        })
+    else:
+        rel = gh_api("PATCH", f"/repos/{OWNER_REPO}/releases/{rel['id']}", {
+            "name": f"Notera {TAG}",
+            "body": notes_md,
+            "draft": False,
+            "prerelease": False,
+        })
 
     rel_id = rel["id"]
     upload_base = rel["upload_url"].split("{")[0]
     assets = rel.get("assets", [])
 
-    exe_asset = next((a for a in assets if a["name"].endswith(".exe")), None)
-    sig_asset = next((a for a in assets if a["name"].endswith(".exe.sig")), None)
-    if not exe_asset:
-        print("No .exe installer asset found on draft release.", file=sys.stderr)
-        return 1
+    exe_up = upload_asset(rel_id, upload_base, assets, exe_path.name, exe_path.read_bytes(), "application/octet-stream")
+    if sig_path.exists():
+        upload_asset(rel_id, upload_base, assets, sig_path.name, sig_path.read_bytes(), "text/plain")
+    if sha_path.exists():
+        upload_asset(rel_id, upload_base, assets, sha_path.name, sha_path.read_bytes(), "text/plain")
 
-    signature = ""
-    if sig_asset:
-        req = urllib.request.Request(sig_asset["url"], headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/octet-stream", "User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            signature = r.read().decode("utf-8").strip()
-
-    if REQUIRE_SIG and not signature:
-        print("ERROR: REQUIRE_UPDATER_SIGNATURE=1 but signature is empty!", file=sys.stderr)
-        return 1
-
-    en_items, fa_items = extract_changelog_bullets(version)
-    notes_combined = "## EN\n" + "\n".join(f"- {x}" for x in en_items) + "\n\n## FA\n" + "\n".join(f"- {x}" for x in fa_items)
-    pub_date = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    latest = {
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    download_url = exe_up["browser_download_url"]
+    latest_json = {
         "version": version,
-        "notes": notes_combined,
-        "pub_date": pub_date,
+        "notes": notes_md,
+        "pub_date": now_iso,
         "platforms": {
             "windows-x86_64": {
                 "signature": signature,
-                "url": exe_asset["browser_download_url"],
+                "sha256": sha256,
+                "url": download_url,
             }
         },
     }
+    upload_asset(rel_id, upload_base, assets, "latest.json", json.dumps(latest_json, indent=2, ensure_ascii=False).encode("utf-8"), "application/json")
 
-    feed = {
-        "latest": version,
-        "published_at": pub_date,
-        "download_url": exe_asset["browser_download_url"],
-        "signed": bool(signature),
-        "notes_i18n": {"en": en_items, "fa": fa_items},
+    feed_json = {
+        "version": version,
+        "pub_date": now_iso,
+        "url": download_url,
+        "sha256": sha256,
+        "notes_en": en_bullets,
+        "notes_fa": fa_bullets,
     }
+    upload_asset(rel_id, upload_base, assets, "update-feed.json", json.dumps(feed_json, indent=2, ensure_ascii=False).encode("utf-8"), "application/json")
 
-    for fname, obj in [("latest.json", latest), ("update-feed.json", feed)]:
-        for existing in assets:
-            if existing["name"] == fname:
-                gh_api("DELETE", f"/repos/{OWNER_REPO}/releases/assets/{existing['id']}")
-        raw = json.dumps(obj, indent=2, ensure_ascii=False).encode("utf-8")
-        gh_api("POST", f"{upload_base}?name={fname}", content_type="application/json", raw_bytes=raw)
-        print(f"Uploaded {fname}")
-
-    gh_api("PATCH", f"/repos/{OWNER_REPO}/releases/{rel_id}", {
-        "draft": False,
-        "prerelease": False,
-        "name": f"Notera v{version}",
-        "body": f"## Notera v{version}\n\n{notes_combined}\n\n---\n- Windows NSIS Installer: `{exe_asset['name']}` ({exe_asset['size']:,} bytes)\n- Signed Updater Artifact: `{bool(signature)}`",
-    })
-    print(f"Published Notera {TAG} successfully (signed={bool(signature)}).")
+    print(f"Published Notera {TAG} | asset={exe_path.name} ({exe_path.stat().st_size} bytes) | sig_len={len(signature)} | sha256={sha256}")
     return 0
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

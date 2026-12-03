@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0] — Unified Custom Setup & Verified Ed25519/SHA-256 Updater
+### English
+- Replaced stock NSIS installer and `tauri-plugin-updater` with ONE unified `Notera-Setup.exe` (`crates/notera-installer-core` + `crates/notera-setup`) matching Notera Concept 01 styling with EN/FA RTL support.
+- Sealed zstd payload with per-file + master SHA-256 verification, atomic swap/rollback, legacy NSIS migration, and silent CLI (`/S`, `--update`, `--uninstall`).
+- Added automatic `SHChangeNotify` shell icon cache refresh so the desktop shortcut always displays the Concept 01 icon.
+
+### فارسی
+- جایگزینی نصاب پیش‌فرض NSIS و `tauri-plugin-updater` با نصاب و آپدیتر اختصاصی یکپارچه Notera با طراحی Concept 01 و پشتیبانی کامل فارسی/RTL.
+- بسته‌بندی امن zstd با بررسی دوگانه SHA-256 و امضای Ed25519، جایگزینی اتمیک با Rollback و پشتیبانی از سوییچ‌های CLI.
+- تازه‌سازی خودکار کش آیکون ویندوز (`SHChangeNotify`) برای نمایش دقیق لوگوی جدید روی دسکتاپ.
+
 ## [0.6.0] — Surface Pen, Palm Rejection & Tablet Touch Optimization
 ### English
 - Pressure-sensitive Ink strokes (`pointerType === "pen"`), Pen-Only Palm Rejection toggle, and Surface Pen tail-eraser auto-detection.
