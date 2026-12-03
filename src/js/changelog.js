@@ -3,6 +3,17 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.7.2",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Fixed sealed payload embedding in Notera Setup (build_release.ps1) and updated all setup branding labels to NOTERA."
+    ],
+    fa: [
+      "رفع خطای Payload is truncated or empty در نصاب Notera و اصلاح کامل عنوان و توضیحات برند Notera در پنجره نصاب."
+    ]
+  },
+  {
     version: "0.7.1",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
