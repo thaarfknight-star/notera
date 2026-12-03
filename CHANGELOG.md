@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1] — New Minimalist Paper + Pen Brand Icon
+### English
+- Replaced Notera icon pack (`.ico`, `32/128/256/512/1024` PNG, titlebar, splash screen, and Notera Setup UI) with the new minimalist folded-paper + fountain-pen-nib `N` brand icon.
+
+### فارسی
+- جایگزینی کامل پک لوگوی Notera (آیکون دسکتاپ، تسک‌بار، نوار بالا، اسپلش‌اسکرین و نصاب اختصاصی) با لوگوی جدید و مینیمال ترکیبی از کاغذ و نوک قلم.
+
 ## [0.7.0] — Unified Custom Setup & Verified Ed25519/SHA-256 Updater
 ### English
 - Replaced stock NSIS installer and `tauri-plugin-updater` with ONE unified `Notera-Setup.exe` (`crates/notera-installer-core` + `crates/notera-setup`) matching Notera Concept 01 styling with EN/FA RTL support.

@@ -90,8 +90,8 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", safe);
   dom.brandMark.src =
     safe === "dark"
-      ? "./assets/icons/notera-mark-dark.svg"
-      : "./assets/icons/notera-mark-primary.svg";
+      ? "./assets/icons/notera-icon-256.png"
+      : "./assets/icons/notera-icon-256.png";
   dom.themeSwitch.querySelectorAll("button").forEach((b) => {
     b.classList.toggle("active", b.dataset.themeVal === safe);
   });
