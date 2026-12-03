@@ -55,14 +55,15 @@ jobs:
         run: |
           if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
             Write-Host "TAURI_SIGNING_PRIVATE_KEY not set; building unsigned NSIS installer."
-            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
+            Set-Content -Path "src-tauri/tauri.unsigned.json" -Value '{"bundle":{"createUpdaterArtifacts":false}}'
+            npx tauri build --config src-tauri/tauri.unsigned.json
           } else {
             Write-Host "Signing updater artifacts with TAURI_SIGNING_PRIVATE_KEY."
             npx tauri build
           }
 
       - name: Prepare release manifest on main
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
         run: |
           VERSION=$(node -p "require('./package.json').version")
@@ -70,7 +71,7 @@ jobs:
           python .github/scripts/publish.py
 
       - name: Publish GitHub Release on main
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.RELEASE_VERSION }}
