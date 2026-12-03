@@ -3,7 +3,7 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
-    version: "0.5.0",
+    version: "0.5.1",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
     en: [
