@@ -317,7 +317,7 @@ async fn export_page_dialog(
     let target = tauri::async_runtime::spawn_blocking(move || {
         rfd::FileDialog::new()
             .set_file_name(&default_name)
-            .add_filter(&ext_clone.to_uppercase(), &[&ext_clone])
+            .add_filter(ext_clone.to_uppercase(), &[&ext_clone])
             .save_file()
     })
     .await
