@@ -824,6 +824,31 @@ fn build_minimal_pdf(lines: &[String]) -> Vec<u8> {
     pdf
 }
 
+pub fn extract_pdf_printout(path: &Path) -> Result<crate::models::PdfPrintoutPayload, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("Read PDF failed: {e}"))?;
+    let doc = lopdf::Document::load_mem(&bytes).map_err(|e| format!("Parse PDF failed: {e}"))?;
+    let mut page_nums: Vec<u32> = doc.get_pages().keys().copied().collect();
+    page_nums.sort_unstable();
+    let mut pages = Vec::new();
+    for (idx, pno) in page_nums.iter().enumerate() {
+        let txt = doc.extract_text(&[*pno]).unwrap_or_default();
+        pages.push(crate::models::PdfPrintoutPage {
+            number: idx + 1,
+            text: txt.trim().to_string(),
+        });
+    }
+    let filename = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("document.pdf")
+        .to_string();
+    Ok(crate::models::PdfPrintoutPayload {
+        filename,
+        page_count: pages.len(),
+        pages,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -838,6 +863,8 @@ mod tests {
                 .into(),
             excerpt: "سلام دنیا".into(),
             tags: vec!["الگوریتم".into()],
+            ink_json: String::new(),
+            printout_json: String::new(),
             is_favorite: false,
             is_trashed: false,
             position: 0,

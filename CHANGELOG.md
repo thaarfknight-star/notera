@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0] — Phase 4: PDF Printout, Ink Annotation, Print Preview & Updater Signing Fix
+### English
+- PDF Printout mode (`pick_pdf_printout_dialog`) + Vector Ink Annotation overlay (`Pen`, `Highlighter`, `Eraser`, color swatches, stroke width) saved in SQLite migration v3 (`ink_json`, `printout_json`).
+- Print Dialog with live preview (`Ctrl+P`) and clean `@media print` stylesheet.
+- Configured real Tauri v2 Ed25519 minisign `pubkey` and fixed updater `verifying` vs `installed` progress reporting.
+
+### فارسی
+- حالت PDF Printout و لایه حاشیه‌نویسی برداری (قلم، هایلایتر، پاک‌کن) با ذخیره در SQLite نسخه ۳.
+- پنجره چاپ با پیش‌نمایش زنده (`Ctrl+P`).
+- تنظیم کلید عمومی امضای آپدیتر Tauri v2 و رفع خطای نمایش وضعیت نصب پیش از تأیید امضا.
+
 ## [0.3.0] — Phase 3: Document Import/Export & Nodera-Style Build Pipeline
 ### English
 - Extensible `DocumentImporter` & `DocumentExporter` Rust traits (`src-tauri/src/io.rs`).

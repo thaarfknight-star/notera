@@ -118,6 +118,9 @@
               <div class="editor-breadcrumb" id="editorBreadcrumb"></div>
               <div class="editor-actions">
                 <span class="save-indicator" id="saveIndicator">Saved</span>
+                <button class="btn-secondary" id="btnPdfPrintout" title="PDF Printout">📄 PDF</button>
+                <button class="btn-secondary" id="btnToggleInk" title="Ink Annotation">✏️ Ink</button>
+                <button class="btn-secondary" id="btnPrintPreview" title="Print Preview (Ctrl+P)">🖨️</button>
                 <button class="btn-secondary" id="btnExportPage" data-i18n="actions.export">Export</button>
                 <button class="btn-secondary" id="btnFavPage">&#x2606;</button>
                 <button class="btn-secondary" id="btnTrashPage">&#x1F5D1;</button>
@@ -149,6 +152,22 @@
               <button class="rt-btn" data-cmd="image" title="Insert Image">&#x1F5BC;</button>
             </div>
 
+                        <!-- Phase 4 Ink Annotation Toolbar -->
+            <div class="ink-toolbar hidden" id="inkToolbar">
+              <button class="rt-btn active" data-ink-tool="pen">✏️ Pen</button>
+              <button class="rt-btn" data-ink-tool="highlighter">🖍️ Highlight</button>
+              <button class="rt-btn" data-ink-tool="eraser">🧹 Eraser</button>
+              <span class="rt-sep"></span>
+              <button class="ink-swatch active" data-ink-color="#4169E1" style="background:#4169E1"></button>
+              <button class="ink-swatch" data-ink-color="#17243A" style="background:#17243A"></button>
+              <button class="ink-swatch" data-ink-color="#24A89A" style="background:#24A89A"></button>
+              <button class="ink-swatch" data-ink-color="#E04F5F" style="background:#E04F5F"></button>
+              <button class="ink-swatch" data-ink-color="#FACC15" style="background:#FACC15"></button>
+              <input id="inkWidthRange" type="range" min="1" max="16" value="3" style="width:74px;" />
+              <span class="rt-sep"></span>
+              <button class="rt-btn" data-ink-act="undo">↶</button>
+              <button class="rt-btn" data-ink-act="clear">🗑️</button>
+            </div>
             <div class="editor-scroll">
               <input class="editor-title-input" id="editorTitle" type="text" />
               <div class="editor-meta-line" id="editorMeta"></div>
@@ -156,7 +175,7 @@
                 <div id="editorTagChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
                 <input class="tag-input" id="editorTagInput" type="text" />
               </div>
-              <div class="editor-rich-surface" id="editorSurface" contenteditable="true" spellcheck="true"></div>
+              <div class="editor-stage"><div class="editor-rich-surface" id="editorSurface" contenteditable="true" spellcheck="true"></div><div class="printout-container hidden" id="printoutContainer"></div><canvas class="ink-canvas" id="inkCanvas"></canvas></div>
             </div>
           </section>
         </div>

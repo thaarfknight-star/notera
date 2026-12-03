@@ -32,6 +32,10 @@ pub struct Page {
     pub excerpt: String,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub ink_json: String,
+    #[serde(default)]
+    pub printout_json: String,
     pub is_favorite: bool,
     pub is_trashed: bool,
     pub position: i64,
@@ -110,4 +114,17 @@ pub struct UpdateProgressPayload {
     pub total: Option<u64>,
     pub percent: f64,
     pub stage: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PdfPrintoutPayload {
+    pub filename: String,
+    pub page_count: usize,
+    pub pages: Vec<PdfPrintoutPage>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PdfPrintoutPage {
+    pub number: usize,
+    pub text: String,
 }

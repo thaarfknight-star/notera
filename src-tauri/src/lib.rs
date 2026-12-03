@@ -4,10 +4,10 @@ mod models;
 mod updater;
 
 use db::Database;
-use io::{export_document_to_path, import_document_from_path};
+use io::{export_document_to_path, extract_pdf_printout, import_document_from_path};
 use models::{
-    AppSettings, IndexProgressPayload, Notebook, Page, SearchHit, Section, TagInfo,
-    WorkspaceSnapshot,
+    AppSettings, IndexProgressPayload, Notebook, Page, PdfPrintoutPayload, SearchHit, Section,
+    TagInfo, WorkspaceSnapshot,
 };
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -336,6 +336,39 @@ async fn export_page_dialog(
 }
 
 #[tauri::command]
+fn save_page_annotations(
+    page_id: String,
+    ink_json: String,
+    printout_json: String,
+    state: State<'_, DbState>,
+) -> Result<String, String> {
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    db.save_page_annotations(&page_id, &ink_json, &printout_json)
+}
+
+#[tauri::command]
+async fn pick_pdf_printout_dialog() -> Result<Option<PdfPrintoutPayload>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .add_filter("PDF", &["pdf"])
+            .pick_file()
+    })
+    .await
+    .map_err(|e| format!("pdf dialog failed: {e}"))?;
+
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    let payload = tauri::async_runtime::spawn_blocking(move || extract_pdf_printout(&path))
+        .await
+        .map_err(|e| format!("pdf thread failed: {e}"))??;
+    Ok(Some(payload))
+}
+
+#[tauri::command]
 fn rebuild_search_index(app: AppHandle, state: State<'_, DbState>) -> Result<(), String> {
     let db_path = state.db_path.clone();
     std::thread::spawn(move || {
@@ -418,6 +451,8 @@ pub fn run() {
             import_file_dialog,
             import_file_path,
             export_page_dialog,
+            save_page_annotations,
+            pick_pdf_printout_dialog,
             rebuild_search_index,
             save_settings,
             get_updater_status,

@@ -1,4 +1,4 @@
-// Lazy-loaded Tauri v2 Update Window (Nexora-style progress bar + localized release notes)
+// Lazy-loaded Tauri v2 Update Window (Nexora-style progress bar + strict verifying/installed states)
 import { invoke, listen } from "./api.js";
 import { getLang, t, formatNumber } from "./i18n.js";
 
@@ -41,6 +41,7 @@ function extractLocalizedNotes(body) {
 
 function renderUpdateModal(info, onToast) {
   const modalRoot = document.getElementById("modalRoot");
+  const lang = getLang();
   const notes = extractLocalizedNotes(info.body);
   const verLabel = `v${formatNumber(info.latest_version || "")}`;
 
@@ -93,7 +94,9 @@ function renderUpdateModal(info, onToast) {
     unlistenProgress = await listen("notera://updater-progress", (event) => {
       const { percent, stage } = event.payload || {};
       fill.style.width = `${Math.round(percent || 0)}%`;
-      if (stage === "installed") {
+      if (stage === "verifying") {
+        text.textContent = lang === "fa" ? "در حال بررسی امضای دیجیتال..." : "Verifying update signature...";
+      } else if (stage === "installed") {
         text.textContent = t("settings.installedRestart");
         btn.disabled = false;
         btn.textContent = t("actions.restartNow");
@@ -104,6 +107,8 @@ function renderUpdateModal(info, onToast) {
     try {
       await invoke("download_and_install_update");
     } catch (err) {
+      text.textContent = String(err);
+      fill.style.width = "0%";
       onToast(String(err));
       btn.disabled = false;
     }
