@@ -572,11 +572,7 @@ pub fn run() {
                 db_path,
             });
 
-            let updater_ok = app
-                .handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())
-                .is_ok();
-            app.manage(UpdaterState::new(updater_ok));
+            app.manage(UpdaterState::new(!updater::EMBEDDED_PUBKEY.is_empty()));
 
             Ok(())
         })

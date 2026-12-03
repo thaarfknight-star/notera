@@ -1,8 +1,8 @@
 [package]
 name = "notera"
-version = "0.6.0"
+version = "0.7.0"
 description = "Notera — Lecture notes desktop app"
-authors = ["Notera Team"]
+authors = ["Taha Arefi"]
 edition = "2021"
 rust-version = "1.77"
 
@@ -14,10 +14,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+notera-installer-core = { path = "../crates/notera-installer-core" }
 tauri = { version = "2", features = [] }
-tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+futures-util = "0.3"
 rusqlite = { version = "0.32", features = ["bundled"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 uuid = { version = "1", features = ["v4"] }
@@ -30,10 +32,3 @@ pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha2 = "0.10"
 base64 = "0.22"
 rand = "0.8"
-
-[profile.release]
-opt-level = "s"
-lto = true
-codegen-units = 1
-panic = "abort"
-strip = true
