@@ -3,6 +3,23 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.6.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Microsoft Surface & Pen optimization: Pressure Sensitivity for natural variable-width strokes.",
+      "Palm Rejection (Pen-Only toggle): rest your palm comfortably while writing with Surface Pen and scroll with fingers.",
+      "Surface Pen Tail Eraser support: flip the pen upside down to erase strokes automatically.",
+      "Collapsible Sidebar Focus Mode (☰ or Ctrl+\\) and touch-friendly hit targets for Windows tablets."
+    ],
+    fa: [
+      "بهینه‌سازی کامل برای تبلت‌های Microsoft Surface و قلم Surface Pen با پشتیبانی از حساسیت به فشار (Pressure Sensitivity).",
+      "دفع کف دست (حالت Pen Only): هنگام نوشتن با قلم، کف دست هیچ خطی نمی‌اندازد و با انگشت می‌توانید صفحه را اسکرول کنید.",
+      "پشتیبانی خودکار از پاک‌کن پشت قلم Surface Pen (با برگرداندن قلم).",
+      "قابلیت جمع‌کردن سایدبار (دکمه ☰ یا Ctrl+\\) و بهینه‌سازی لمسی دکمه‌ها برای فضای بیشتر هنگام جزوه‌نویسی."
+    ]
+  },
+  {
     version: "0.5.2",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",

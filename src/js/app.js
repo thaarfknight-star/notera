@@ -30,6 +30,8 @@ const dom = {
   countTrash: document.getElementById("countTrash"),
   searchInput: document.getElementById("searchInput"),
   btnImportFile: document.getElementById("btnImportFile"),
+  btnToggleSidebar: document.getElementById("btnToggleSidebar"),
+  appFrame: document.querySelector(".app-frame"),
   btnTemplates: document.getElementById("btnTemplates"),
   btnExportPage: document.getElementById("btnExportPage"),
   btnNewNote: document.getElementById("btnNewNote"),
@@ -718,6 +720,10 @@ async function init() {
   dom.btnSettingsWhatsNew.addEventListener("click", openWhatsNew);
   dom.btnAddNotebook.addEventListener("click", handleCreateNotebook);
   dom.btnNewNote.addEventListener("click", () => handleCreatePage());
+  dom.btnToggleSidebar.addEventListener("click", () => {
+    dom.appFrame.classList.toggle("sidebar-collapsed");
+    inkLayer?.resizeAndRedraw();
+  });
   dom.btnTemplates.addEventListener("click", openTemplates);
   dom.btnImportFile.addEventListener("click", async () => {
     const secId = state.activeSectionId || state.sections[0]?.id;
@@ -938,6 +944,9 @@ async function init() {
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p" && state.activePageId) {
       e.preventDefault();
       dom.btnPrintPreview.click();
+    } else if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+      e.preventDefault();
+      dom.btnToggleSidebar.click();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
       e.preventDefault();
       handleCreatePage();
