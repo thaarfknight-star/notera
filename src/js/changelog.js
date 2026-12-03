@@ -3,6 +3,17 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.7.4",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Fixed embedded minisign Ed25519 public key header so in-app signature verification and automatic updates work seamlessly."
+    ],
+    fa: [
+      "اصلاح هدر کلید عمومی minisign Ed25519 داخل آپدیتر تا تأیید امضای دیجیتال و آپدیت خودکار درون‌برنامه‌ای بدون خطا انجام شود."
+    ]
+  },
+  {
     version: "0.7.3",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
