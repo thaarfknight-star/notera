@@ -3,6 +3,17 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.7.1",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "New minimalist Notera brand icon (folded paper + fountain pen nib N monogram) across desktop, taskbar, titlebar, splash screen, and unified Setup."
+    ],
+    fa: [
+      "لوگوی جدید، مینیمال و مدرن Notera (ترکیب کاغذ تاخورده و نوک قلم به شکل حرف N) در آیکون دسکتاپ، تسک‌بار، نوار بالا، اسپلش‌اسکرین و نصاب اختصاصی."
+    ]
+  },
+  {
     version: "0.7.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
