@@ -26,7 +26,9 @@
     "checkUpdates": "Check for Updates",
     "installUpdate": "Download & Install",
     "restartNow": "Restart Notera",
-    "rebuildIndex": "Rebuild Search Index"
+    "rebuildIndex": "Rebuild Search Index",
+    "import": "Import",
+    "export": "Export"
   },
   "search": {
     "placeholder": "Instant search notes...",

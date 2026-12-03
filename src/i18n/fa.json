@@ -26,7 +26,9 @@
     "checkUpdates": "بررسی به‌روزرسانی",
     "installUpdate": "دانلود و نصب",
     "restartNow": "راه‌اندازی مجدد",
-    "rebuildIndex": "بازسازی ایندکس جستجو"
+    "rebuildIndex": "بازسازی ایندکس جستجو",
+    "import": "ورود فایل",
+    "export": "خروجی"
   },
   "search": {
     "placeholder": "جستجوی لحظه‌ای در جزوه‌ها...",

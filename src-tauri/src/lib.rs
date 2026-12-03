@@ -1,8 +1,10 @@
 mod db;
+mod io;
 mod models;
 mod updater;
 
 use db::Database;
+use io::{export_document_to_path, import_document_from_path};
 use models::{
     AppSettings, IndexProgressPayload, Notebook, Page, SearchHit, Section, TagInfo,
     WorkspaceSnapshot,
@@ -221,6 +223,119 @@ fn search_pages(
 }
 
 #[tauri::command]
+async fn import_file_dialog(
+    section_id: String,
+    state: State<'_, DbState>,
+) -> Result<Option<Page>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .add_filter(
+                "Documents",
+                &["txt", "md", "markdown", "html", "htm", "rtf", "docx", "pdf"],
+            )
+            .pick_file()
+    })
+    .await
+    .map_err(|e| format!("dialog join failed: {e}"))?;
+
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+
+    let imported = tauri::async_runtime::spawn_blocking(move || import_document_from_path(&path))
+        .await
+        .map_err(|e| format!("import thread failed: {e}"))??;
+
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    let page = db.create_page(
+        &section_id,
+        &imported.title,
+        &imported.content,
+        &imported.content_html,
+    )?;
+    Ok(Some(page))
+}
+
+#[tauri::command]
+async fn import_file_path(
+    section_id: String,
+    path: String,
+    state: State<'_, DbState>,
+) -> Result<Page, String> {
+    let pb = PathBuf::from(path);
+    let imported = tauri::async_runtime::spawn_blocking(move || import_document_from_path(&pb))
+        .await
+        .map_err(|e| format!("import thread failed: {e}"))??;
+
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    db.create_page(
+        &section_id,
+        &imported.title,
+        &imported.content,
+        &imported.content_html,
+    )
+}
+
+#[tauri::command]
+async fn export_page_dialog(
+    page_id: String,
+    format: String,
+    state: State<'_, DbState>,
+) -> Result<Option<String>, String> {
+    let page = {
+        let db = state
+            .conn
+            .lock()
+            .map_err(|_| "DB lock poisoned".to_string())?;
+        db.get_page_by_id(&page_id)?
+    };
+
+    let ext = format.trim().to_ascii_lowercase();
+    let default_name = format!(
+        "{}.{}",
+        page.title
+            .chars()
+            .map(
+                |c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            )
+            .collect::<String>()
+            .trim(),
+        ext
+    );
+
+    let ext_clone = ext.clone();
+    let target = tauri::async_runtime::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_file_name(&default_name)
+            .add_filter(ext_clone.to_uppercase(), &[&ext_clone])
+            .save_file()
+    })
+    .await
+    .map_err(|e| format!("save dialog failed: {e}"))?;
+
+    let Some(out_path) = target else {
+        return Ok(None);
+    };
+
+    let out_str = out_path.display().to_string();
+    tauri::async_runtime::spawn_blocking(move || export_document_to_path(&page, &ext, &out_path))
+        .await
+        .map_err(|e| format!("export thread failed: {e}"))??;
+
+    Ok(Some(out_str))
+}
+
+#[tauri::command]
 fn rebuild_search_index(app: AppHandle, state: State<'_, DbState>) -> Result<(), String> {
     let db_path = state.db_path.clone();
     std::thread::spawn(move || {
@@ -300,6 +415,9 @@ pub fn run() {
             delete_page_permanently,
             reorder_pages,
             search_pages,
+            import_file_dialog,
+            import_file_path,
+            export_page_dialog,
             rebuild_search_index,
             save_settings,
             get_updater_status,
