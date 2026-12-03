@@ -13,7 +13,7 @@ pub const UPDATE_FEED_URL: &str =
     "https://github.com/thaarfknight-star/notera/releases/latest/download/latest.json";
 
 /// Embedded Ed25519 minisign public key (matches GitHub Actions TAURI_SIGNING_PRIVATE_KEY).
-pub const EMBEDDED_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM2QUJEMEFBODBENkYyOTgKVWxjMnE5Q3FnTmJ5bUZPL2JWQmRpdnVESXRkV3F5MWwxNGlZK0MwcUNqTm5DUkNLRVdaeEwzSHAK";
+pub const EMBEDDED_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM2QUJEMEFBODBENkYyOTgKUldRMnE5Q3FnTmJ5bUZPL2JWQmRpdnVESXRkV3F5MWwxNGlZK0MwcUNqTm5DUkNLRVdaeEwzSHAK";
 
 #[derive(Debug, Deserialize)]
 struct UpdateFeedPlatform {
@@ -221,4 +221,15 @@ pub async fn download_and_install_update(
 #[tauri::command]
 pub fn restart_app(app: AppHandle) {
     app.restart();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_pubkey_decodes_cleanly() {
+        notera_installer_core::crypto::decode_pubkey(EMBEDDED_PUBKEY)
+            .expect("EMBEDDED_PUBKEY must be a valid Ed25519 minisign public key");
+    }
 }
