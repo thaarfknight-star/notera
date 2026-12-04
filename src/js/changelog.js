@@ -3,6 +3,19 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.8.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Android Phase 1: Native Tauri v2 Android APK (arm64-v8a) with bundled SQLite WAL/FTS5, AES-256-GCM encrypted sections, Ink/Touch support, and automated APK builds.",
+      "Responsive Mobile & Tablet Touch UI: Slide-over drawer sidebar, safe-area insets, horizontal Backstage rail, and native Android document import (TXT/MD/HTML/RTF/DOCX/PDF)."
+    ],
+    fa: [
+      "فاز ۱ اندروید: ساخت نسخه نیتیو اندروید (APK arm64-v8a) با دیتابیس آفلاین SQLite WAL/FTS5، بخش‌های رمزنگاری‌شده AES-256-GCM، قلم/لمس و بیلد خودکار APK.",
+      "رابط کاربری واکنش‌گرا برای موبایل و تبلت اندرویدی: سایدبار کشویی، سازگاری با نوار وضعیت اندروید، منوی فایل موبایلی و ورود مستقیم فایل‌های TXT/MD/HTML/RTF/DOCX/PDF."
+    ]
+  },
+  {
     version: "0.7.4",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",

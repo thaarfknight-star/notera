@@ -1,13 +1,21 @@
-use crate::models::{UpdateCheckResult, UpdateProgressPayload, UpdaterStatus};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use crate::models::UpdateProgressPayload;
+use crate::models::{UpdateCheckResult, UpdaterStatus};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use futures_util::StreamExt;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use notera_installer_core::{compare_semver, crypto::verify_downloaded_artifact};
 use serde::Deserialize;
 use std::cmp::Ordering as CmpOrdering;
 use std::collections::HashMap;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::io::Write;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Emitter, State};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use tauri::Emitter;
+use tauri::{AppHandle, State};
 
 pub const UPDATE_FEED_URL: &str =
     "https://github.com/thaarfknight-star/notera/releases/latest/download/latest.json";
@@ -15,6 +23,19 @@ pub const UPDATE_FEED_URL: &str =
 /// Embedded Ed25519 minisign public key (matches GitHub Actions TAURI_SIGNING_PRIVATE_KEY).
 pub const EMBEDDED_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM2QUJEMEFBODBENkYyOTgKUldRMnE5Q3FnTmJ5bUZPL2JWQmRpdnVESXRkV3F5MWwxNGlZK0MwcUNqTm5DUkNLRVdaeEwzSHAK";
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn compare_semver(a: &str, b: &str) -> CmpOrdering {
+    let parse = |s: &str| -> (u64, u64, u64) {
+        let mut it = s.trim().trim_start_matches('v').split('.');
+        let maj = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let min = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let pat = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        (maj, min, pat)
+    };
+    parse(a).cmp(&parse(b))
+}
+
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct UpdateFeedPlatform {
     url: String,
@@ -23,6 +44,7 @@ struct UpdateFeedPlatform {
     sha256: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct UpdateFeed {
     version: String,
@@ -108,6 +130,7 @@ pub async fn check_updates(
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command]
 pub async fn download_and_install_update(
     app: AppHandle,
@@ -218,12 +241,21 @@ pub async fn download_and_install_update(
     Ok(())
 }
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub async fn download_and_install_update(
+    _app: AppHandle,
+    _state: State<'_, UpdaterState>,
+) -> Result<(), String> {
+    Err("On Android, please download the latest Notera APK from GitHub Releases.".to_string())
+}
+
 #[tauri::command]
 pub fn restart_app(app: AppHandle) {
     app.restart();
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(any(target_os = "android", target_os = "ios"))))]
 mod tests {
     use super::*;
 

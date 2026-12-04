@@ -250,3 +250,72 @@
     display: inline-flex;
   }
 }
+
+/* =========================================================
+   ANDROID & MOBILE RESPONSIVE TOUCH LAYOUT
+   ========================================================= */
+html[data-platform="android"] .titlebar {
+  padding-top: env(safe-area-inset-top, 0px);
+  height: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px));
+}
+html[data-platform="android"] .titlebar-controls {
+  display: none !important;
+}
+html[data-platform="android"] .app-frame {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (max-width: 820px) {
+  .sidebar {
+    position: fixed;
+    top: var(--titlebar-h);
+    bottom: 0;
+    inset-inline-start: 0;
+    z-index: 600;
+    width: min(82vw, 300px);
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.35);
+    transform: translateX(0);
+    transition: transform 0.2s ease;
+  }
+  body.sidebar-collapsed .sidebar {
+    transform: translateX(105%);
+    pointer-events: none;
+  }
+  [dir="ltr"] body.sidebar-collapsed .sidebar {
+    transform: translateX(-105%);
+  }
+  .notera-backstage-overlay {
+    flex-direction: column;
+  }
+  .nbs-rail {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    padding: 8px 10px;
+    border-inline-end: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  }
+  .nbs-brand, .nbs-sep {
+    display: none;
+  }
+  .nbs-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .nbs-nav-item {
+    white-space: nowrap;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+  .nbs-main {
+    padding: 16px;
+  }
+  .nbs-print-layout {
+    grid-template-columns: 1fr;
+  }
+  button, .nav-item, .icon-btn {
+    min-height: 40px;
+  }
+}
