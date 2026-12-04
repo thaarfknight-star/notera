@@ -292,7 +292,17 @@ jobs:
           VERSION=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')
           npx tauri android init --ci
           python3 scripts/patch_android_manifest.py
-          npx tauri android build --apk --aab --target aarch64
+          for attempt in 1 2 3; do
+            echo "Android build attempt ${attempt}/3..."
+            if npx tauri android build --apk --aab --target aarch64; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Transient Gradle/Maven error; retrying in 20s..."
+            sleep 20
+          done
           mkdir -p dist-android
           RAW_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
           RAW_AAB=$(find src-tauri/gen/android/app/build/outputs/bundle -name "*.aab" | head -n 1)
