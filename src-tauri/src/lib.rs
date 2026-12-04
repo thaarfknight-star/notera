@@ -87,9 +87,6 @@ async fn import_file_bytes(
         &imported.content,
         &imported.content_html,
     )?;
-    if !imported.tags.is_empty() {
-        let _ = db.set_page_tags(&page.id, &imported.tags);
-    }
     Ok(page)
 }
 
@@ -616,7 +613,6 @@ fn save_settings(settings: AppSettings, state: State<'_, DbState>) -> Result<(),
     db.save_settings(&settings)
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[derive(Debug, Clone, serde::Serialize)]
 struct PrinterInfo {
     name: String,
@@ -714,6 +710,7 @@ async fn save_exported_file_dialog(
     .map_err(|e| format!("task join error: {e}"))?
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
         .setup(|app| {
