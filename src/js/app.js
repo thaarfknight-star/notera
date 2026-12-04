@@ -1,3 +1,4 @@
+import { initPlatformEnvironment, isModKey, IS_ANDROID, IS_MOBILE_OS, formatShortcut, haptic } from "./platform.js";
 import { invoke, listen, getAppWindow, isTauriRuntime } from "./api.js";
 import { loadLanguage, getLang, t, formatNumber } from "./i18n.js";
 import { formatDate } from "./jalali.js";
@@ -107,11 +108,11 @@ function syncLangButtons(lang) {
   dom.splashTagline.textContent = t("tagline");
 }
 
-const IS_ANDROID = /Android/i.test(navigator.userAgent || "");
-document.documentElement.dataset.platform = IS_ANDROID ? "android" : "desktop";
-if (IS_ANDROID && window.innerWidth <= 820) {
+initPlatformEnvironment();
+if ((IS_MOBILE_OS || window.innerWidth <= 1024) && !document.body.classList.contains("sidebar-collapsed")) {
   document.body.classList.add("sidebar-collapsed");
 }
+let mobileCtrl = null;
 
 function pickFileViaWebInput(accept = ".txt,.md,.markdown,.html,.htm,.rtf,.docx,.pdf") {
   return new Promise((resolve) => {
@@ -425,6 +426,7 @@ function setView(view, opts = {}) {
 }
 
 function openPage(pageId) {
+  mobileCtrl?.openMobileEditor();
   state.activePageId = pageId;
   if (state.activeView === "settings") {
     state.activeView = "all";
@@ -856,7 +858,7 @@ async function init() {
   window.addEventListener(
     "keydown",
     (e) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.code === "KeyP" || e.key.toLowerCase() === "p")) {
+      if (isModKey(e) && !e.altKey && (e.code === "KeyP" || e.key.toLowerCase() === "p")) {
         e.preventDefault();
         e.stopPropagation();
         void openNoteraBackstage("print");
@@ -1038,15 +1040,61 @@ async function init() {
     await mod.openUpdaterFlow(showToast);
   });
 
+  // Lazy-load Material 3 mobile/tablet experience (bottom nav, FAB, swipe gestures, keyboard toolbar)
+  if (IS_MOBILE_OS || window.innerWidth <= 1024) {
+    void import("./mobile_ui.js").then(({ initMobileExperience }) => {
+      mobileCtrl = initMobileExperience({
+        onSelectView: (v) => {
+          state.activePageId = null;
+          setView(v);
+        },
+        onNewNote: () => void handleCreatePage(),
+        onOpenSearch: () => {
+          dom.searchInput?.focus();
+          openPalette();
+        },
+        onOpenSettings: () => document.getElementById("btnOpenSettings")?.click(),
+        onCloseEditor: () => {
+          state.activePageId = null;
+          renderAll();
+        },
+        onSwipeTrash: async (pageId) => {
+          await invoke("set_trashed", { id: pageId, trashed: true });
+          await loadInitialWorkspace();
+          renderAll();
+          showToast(getLang() === "fa" ? "به سطل زباله منتقل شد" : "Moved to Trash");
+        },
+        onSwipeFavorite: async (pageId) => {
+          await invoke("toggle_favorite", { id: pageId });
+          await loadInitialWorkspace();
+          renderAll();
+        },
+        onShareActiveNote: () => {
+          const pg = state.pages.find((p) => p.id === state.activePageId);
+          void mobileCtrl?.shareNote(pg);
+        },
+        onFormatCommand: (cmd) => {
+          if (cmd === "bold") document.execCommand("bold");
+          else if (cmd === "italic") document.execCommand("italic");
+          else if (cmd === "underline") document.execCommand("underline");
+          else if (cmd === "h2") document.execCommand("formatBlock", false, "H2");
+          else if (cmd === "ul") document.execCommand("insertUnorderedList");
+          else if (cmd === "checklist") document.getElementById("btnInsertChecklist")?.click();
+        },
+        onToggleInk: () => document.getElementById("btnToggleInk")?.click(),
+      });
+    });
+  }
+
   window.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    if (isModKey(e) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       openPalette();
 
-    } else if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+    } else if (isModKey(e) && e.key === "\\") {
       e.preventDefault();
       dom.btnToggleSidebar.click();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+    } else if (isModKey(e) && e.key.toLowerCase() === "n") {
       e.preventDefault();
       handleCreatePage();
     }

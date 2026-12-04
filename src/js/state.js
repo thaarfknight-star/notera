@@ -11,7 +11,7 @@ export const state = {
     language: localStorage.getItem("notera_lang") || "fa",
     last_seen_version: localStorage.getItem("notera_last_seen_version") || "",
   },
-  appVersion: "0.8.0",
+  appVersion: "0.9.0",
   activeView: "all", // 'all' | 'favorites' | 'trash' | 'notebook' | 'section' | 'tag' | 'settings'
   activeNotebookId: null,
   activeSectionId: null,

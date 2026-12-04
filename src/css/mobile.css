@@ -1,0 +1,266 @@
+/* ==========================================================================
+   NOTERA CROSS-PLATFORM & MATERIAL 3 ANDROID MOBILE / TABLET DESIGN SYSTEM
+   Breakpoints: <600px Phone | 600px–1024px Tablet | >1024px Desktop
+   ========================================================================== */
+
+:root {
+  --kb-inset: 0px;
+  --m3-bottom-nav-h: 64px;
+  --m3-top-bar-h: 56px;
+  --m3-fab-size: 56px;
+  --m3-radius-pill: 999px;
+  --m3-radius-card: 16px;
+  --m3-elev-1: 0 2px 8px rgba(15, 23, 42, 0.1);
+  --m3-elev-3: 0 8px 24px rgba(15, 23, 42, 0.24);
+}
+
+/* Desktop macOS vibrancy & traffic-light spacing */
+html[data-platform="macos"] .titlebar {
+  padding-inline-start: 78px;
+}
+html[data-platform="macos"] .titlebar-controls {
+  display: none !important;
+}
+html[data-platform="macos"] .sidebar {
+  background: color-mix(in srgb, var(--bg-sidebar) 82%, transparent);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+/* Hide mobile-only chrome on desktop */
+.m3-bottom-nav,
+.m3-fab,
+.m3-drawer-scrim,
+.m3-kb-toolbar,
+.m3-mobile-back {
+  display: none;
+}
+
+/* Mobile OS & Narrow Phone / Tablet Overrides */
+html[data-platform="android"] .titlebar-controls,
+html[data-platform="ios"] .titlebar-controls,
+html[data-platform="android"] .shortcut-hint,
+html[data-platform="ios"] .shortcut-hint {
+  display: none !important;
+}
+
+html[data-platform="android"] .titlebar,
+html[data-platform="ios"] .titlebar {
+  height: calc(var(--m3-top-bar-h) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-inline: 12px;
+  -webkit-app-region: no-drag;
+}
+
+/* Tablet / Foldable (600px - 1024px): Two-pane (List + Editor) + collapsible drawer */
+@media (max-width: 1024px) {
+  .sidebar {
+    position: fixed;
+    top: calc(var(--m3-top-bar-h) + env(safe-area-inset-top, 0px));
+    bottom: 0;
+    inset-inline-start: 0;
+    z-index: 700;
+    width: min(82vw, 310px);
+    box-shadow: var(--m3-elev-3);
+    transition: transform 0.24s cubic-bezier(0.2, 0, 0, 1);
+    will-change: transform;
+  }
+  body.sidebar-collapsed .sidebar {
+    transform: translateX(105%);
+    pointer-events: none;
+  }
+  [dir="ltr"] body.sidebar-collapsed .sidebar {
+    transform: translateX(-105%);
+  }
+
+  .m3-drawer-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 650;
+    background: rgba(10, 14, 24, 0.48);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+    display: block;
+  }
+  body:not(.sidebar-collapsed) .m3-drawer-scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 48dp minimum touch targets across tablet & phone */
+  button,
+  .nav-item,
+  .icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Phone (<600px): Material 3 Native Mobile Layout */
+@media (max-width: 600px) {
+  .shell {
+    padding-bottom: calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Single-column Material 3 note cards */
+  .notes-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+  .note-card {
+    border-radius: var(--m3-radius-card) !important;
+    padding: 14px 16px !important;
+    min-height: 76px;
+    touch-action: pan-y;
+    transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1), opacity 0.18s ease;
+  }
+  .note-card.swiping {
+    transition: none;
+  }
+
+  /* Full-screen editor on phone when a note is open */
+  body.mobile-editor-open .notes-pane,
+  body.mobile-editor-open .m3-bottom-nav,
+  body.mobile-editor-open .m3-fab {
+    display: none !important;
+  }
+  body.mobile-editor-open .editor-pane {
+    position: fixed;
+    inset: calc(var(--m3-top-bar-h) + env(safe-area-inset-top, 0px)) 0 var(--kb-inset) 0;
+    z-index: 500;
+    display: flex !important;
+    flex-direction: column;
+    background: var(--bg-surface, #ffffff);
+  }
+  body.mobile-editor-open .m3-mobile-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    min-height: 48px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 20px;
+    cursor: pointer;
+  }
+
+  /* Material 3 Bottom Navigation Bar */
+  .m3-bottom-nav {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 620;
+    height: calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--bg-surface, #ffffff);
+    border-top: 1px solid var(--border-subtle, #dce3ef);
+    box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.08);
+    align-items: center;
+    justify-content: space-around;
+  }
+  .m3-bnav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted, #64748b);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .m3-bnav-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 30px;
+    border-radius: var(--m3-radius-pill);
+    font-size: 17px;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+  .m3-bnav-btn.active {
+    color: var(--accent, #4169e1);
+  }
+  .m3-bnav-btn.active .m3-bnav-pill {
+    background: rgba(65, 105, 225, 0.16);
+    color: #4169e1;
+  }
+
+  /* Material 3 Floating Action Button (FAB) */
+  .m3-fab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    inset-inline-end: 18px;
+    bottom: calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 16px);
+    z-index: 630;
+    width: var(--m3-fab-size);
+    height: var(--m3-fab-size);
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #4169e1, #24a89a);
+    color: #ffffff;
+    font-size: 28px;
+    font-weight: 500;
+    box-shadow: var(--m3-elev-3);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .m3-fab:active {
+    transform: scale(0.93);
+  }
+
+  /* Compact Keyboard-Docked Formatting Toolbar (sits directly above Android soft keyboard) */
+  body.mobile-editor-open .m3-kb-toolbar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--kb-inset);
+    z-index: 640;
+    height: 48px;
+    padding-inline: 8px;
+    gap: 4px;
+    align-items: center;
+    overflow-x: auto;
+    background: var(--bg-surface, #ffffff);
+    border-top: 1px solid var(--border-subtle, #dce3ef);
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.08);
+  }
+  .m3-kb-btn {
+    min-width: 44px;
+    height: 38px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .m3-kb-btn:active {
+    background: rgba(65, 105, 225, 0.16);
+  }
+  body.mobile-editor-open .editor-scroll {
+    padding-bottom: 64px;
+  }
+}

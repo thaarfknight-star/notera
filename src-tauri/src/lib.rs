@@ -90,6 +90,47 @@ async fn import_file_bytes(
     Ok(page)
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+struct PlatformInfo {
+    os: String,
+    arch: String,
+    version: String,
+}
+
+#[tauri::command]
+fn get_platform_info(app: AppHandle) -> PlatformInfo {
+    PlatformInfo {
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+        version: app.package_info().version.to_string(),
+    }
+}
+
+#[tauri::command]
+fn import_shared_text(
+    section_id: String,
+    title: String,
+    text: String,
+    state: State<'_, DbState>,
+) -> Result<Page, String> {
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    let clean_title = if title.trim().is_empty() {
+        "Shared Note".to_string()
+    } else {
+        title
+    };
+    let escaped = text
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('\n', "<br/>");
+    let html = format!("<p>{escaped}</p>");
+    db.create_page(&section_id, &clean_title, &text, &html)
+}
+
 struct DbState {
     conn: Mutex<Database>,
     db_path: PathBuf,
@@ -727,6 +768,12 @@ pub fn run() {
             });
 
             app.manage(UpdaterState::new(!updater::EMBEDDED_PUBKEY.is_empty()));
+            #[cfg(target_os = "macos")]
+            {
+                if let Ok(menu) = tauri::menu::Menu::default(app.handle()) {
+                    let _ = app.set_menu(menu);
+                }
+            }
 
             Ok(())
         })
@@ -751,6 +798,8 @@ pub fn run() {
             import_file_dialog,
             import_file_path,
             import_file_bytes,
+            import_shared_text,
+            get_platform_info,
             export_page_dialog,
             save_page_annotations,
             pick_pdf_printout_dialog,
