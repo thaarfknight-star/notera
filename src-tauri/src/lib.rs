@@ -17,6 +17,79 @@ use updater::{
     check_updates, download_and_install_update, get_updater_status, restart_app, UpdaterState,
 };
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn pick_file_native(filter_name: &str, exts: &[&str]) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .add_filter(filter_name, exts)
+        .pick_file()
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn pick_file_native(_filter_name: &str, _exts: &[&str]) -> Option<PathBuf> {
+    None
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn save_file_native(default_name: &str, filter_name: &str, exts: &[&str]) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_file_name(default_name)
+        .add_filter(filter_name, exts)
+        .save_file()
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn save_file_native(default_name: &str, _filter_name: &str, _exts: &[&str]) -> Option<PathBuf> {
+    let dir = std::env::temp_dir().join("notera-exports");
+    let _ = std::fs::create_dir_all(&dir);
+    Some(dir.join(default_name))
+}
+
+#[tauri::command]
+async fn import_file_bytes(
+    section_id: String,
+    filename: String,
+    data_base64: String,
+    state: State<'_, DbState>,
+) -> Result<Page, String> {
+    let imported =
+        tauri::async_runtime::spawn_blocking(move || -> Result<io::ImportedDocument, String> {
+            use base64::Engine;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(data_base64.trim())
+                .map_err(|e| format!("Invalid file base64: {e}"))?;
+            let safe_name: String = filename
+                .chars()
+                .map(|c| {
+                    if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            let tmp = std::env::temp_dir()
+                .join(format!("notera-import-{}-{safe_name}", std::process::id()));
+            std::fs::write(&tmp, bytes).map_err(|e| format!("Write temp import failed: {e}"))?;
+            let res = import_document_from_path(&tmp);
+            let _ = std::fs::remove_file(&tmp);
+            res
+        })
+        .await
+        .map_err(|e| format!("import thread failed: {e}"))??;
+
+    let mut db = state
+        .conn
+        .lock()
+        .map_err(|_| "DB lock poisoned".to_string())?;
+    let page = db.create_page(
+        &section_id,
+        &imported.title,
+        &imported.content,
+        &imported.content_html,
+    )?;
+    Ok(page)
+}
+
 struct DbState {
     conn: Mutex<Database>,
     db_path: PathBuf,
@@ -229,12 +302,10 @@ async fn import_file_dialog(
     state: State<'_, DbState>,
 ) -> Result<Option<Page>, String> {
     let picked = tauri::async_runtime::spawn_blocking(|| {
-        rfd::FileDialog::new()
-            .add_filter(
-                "Documents",
-                &["txt", "md", "markdown", "html", "htm", "rtf", "docx", "pdf"],
-            )
-            .pick_file()
+        pick_file_native(
+            "Documents",
+            &["txt", "md", "markdown", "html", "htm", "rtf", "docx", "pdf"],
+        )
     })
     .await
     .map_err(|e| format!("dialog join failed: {e}"))?;
@@ -316,10 +387,7 @@ async fn export_page_dialog(
 
     let ext_clone = ext.clone();
     let target = tauri::async_runtime::spawn_blocking(move || {
-        rfd::FileDialog::new()
-            .set_file_name(&default_name)
-            .add_filter(ext_clone.to_uppercase(), &[&ext_clone])
-            .save_file()
+        save_file_native(&default_name, &ext_clone.to_uppercase(), &[&ext_clone])
     })
     .await
     .map_err(|e| format!("save dialog failed: {e}"))?;
@@ -395,10 +463,7 @@ async fn backup_workspace_zip(
     let version = app.package_info().version.to_string();
 
     let target = tauri::async_runtime::spawn_blocking(|| {
-        rfd::FileDialog::new()
-            .set_file_name("notera-backup.zip")
-            .add_filter("ZIP Archive", &["zip"])
-            .save_file()
+        save_file_native("notera-backup.zip", "ZIP Archive", &["zip"])
     })
     .await
     .map_err(|e| format!("backup dialog failed: {e}"))?;
@@ -441,13 +506,9 @@ async fn restore_workspace_zip(
     app: AppHandle,
     state: State<'_, DbState>,
 ) -> Result<Option<WorkspaceSnapshot>, String> {
-    let picked = tauri::async_runtime::spawn_blocking(|| {
-        rfd::FileDialog::new()
-            .add_filter("ZIP Archive", &["zip"])
-            .pick_file()
-    })
-    .await
-    .map_err(|e| format!("restore dialog failed: {e}"))?;
+    let picked = tauri::async_runtime::spawn_blocking(|| pick_file_native("ZIP Archive", &["zip"]))
+        .await
+        .map_err(|e| format!("restore dialog failed: {e}"))?;
 
     let Some(zip_path) = picked else {
         return Ok(None);
@@ -501,13 +562,9 @@ fn save_page_annotations(
 
 #[tauri::command]
 async fn pick_pdf_printout_dialog() -> Result<Option<PdfPrintoutPayload>, String> {
-    let picked = tauri::async_runtime::spawn_blocking(|| {
-        rfd::FileDialog::new()
-            .add_filter("PDF", &["pdf"])
-            .pick_file()
-    })
-    .await
-    .map_err(|e| format!("pdf dialog failed: {e}"))?;
+    let picked = tauri::async_runtime::spawn_blocking(|| pick_file_native("PDF", &["pdf"]))
+        .await
+        .map_err(|e| format!("pdf dialog failed: {e}"))?;
 
     let Some(path) = picked else {
         return Ok(None);
@@ -556,7 +613,6 @@ fn save_settings(settings: AppSettings, state: State<'_, DbState>) -> Result<(),
     db.save_settings(&settings)
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[derive(Debug, Clone, serde::Serialize)]
 struct PrinterInfo {
     name: String,
@@ -615,6 +671,13 @@ async fn list_system_printers() -> Result<Vec<PrinterInfo>, String> {
                 }
             }
         }
+        #[cfg(target_os = "android")]
+        return Ok(vec![PrinterInfo {
+            name: "Android Print Service".to_string(),
+            is_default: true,
+            status: "Ready".to_string(),
+        }]);
+        #[cfg(not(target_os = "android"))]
         Ok(vec![PrinterInfo {
             name: "Microsoft Print to PDF".to_string(),
             is_default: true,
@@ -636,10 +699,7 @@ async fn save_exported_file_dialog(
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(data_base64.trim())
             .map_err(|e| format!("Invalid export data: {e}"))?;
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(ext.to_uppercase(), &[ext.as_str()])
-            .set_file_name(&default_name)
-            .save_file()
+        let Some(path) = save_file_native(&default_name, &ext.to_uppercase(), &[ext.as_str()])
         else {
             return Ok(None);
         };
@@ -650,6 +710,7 @@ async fn save_exported_file_dialog(
     .map_err(|e| format!("task join error: {e}"))?
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
         .setup(|app| {
@@ -689,6 +750,7 @@ pub fn run() {
             search_pages,
             import_file_dialog,
             import_file_path,
+            import_file_bytes,
             export_page_dialog,
             save_page_annotations,
             pick_pdf_printout_dialog,

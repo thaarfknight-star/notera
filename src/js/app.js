@@ -107,6 +107,30 @@ function syncLangButtons(lang) {
   dom.splashTagline.textContent = t("tagline");
 }
 
+const IS_ANDROID = /Android/i.test(navigator.userAgent || "");
+document.documentElement.dataset.platform = IS_ANDROID ? "android" : "desktop";
+if (IS_ANDROID && window.innerWidth <= 820) {
+  document.body.classList.add("sidebar-collapsed");
+}
+
+function pickFileViaWebInput(accept = ".txt,.md,.markdown,.html,.htm,.rtf,.docx,.pdf") {
+  return new Promise((resolve) => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = accept;
+    inp.onchange = async () => {
+      const file = inp.files?.[0];
+      if (!file) return resolve(null);
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+      resolve({ filename: file.name, dataBase64: btoa(bin) });
+    };
+    inp.click();
+  });
+}
+
 function setupTitlebar() {
   const win = getAppWindow();
   dom.btnWinMin.addEventListener("click", () => win?.minimize());
@@ -729,7 +753,19 @@ async function init() {
     const secId = state.activeSectionId || state.sections[0]?.id;
     if (!secId || !isTauriRuntime()) return;
     try {
-      const page = await invoke("import_file_dialog", { sectionId: secId });
+      let page = null;
+      if (IS_ANDROID) {
+        const picked = await pickFileViaWebInput();
+        if (picked) {
+          page = await invoke("import_file_bytes", {
+            sectionId: secId,
+            filename: picked.filename,
+            dataBase64: picked.dataBase64,
+          });
+        }
+      } else {
+        page = await invoke("import_file_dialog", { sectionId: secId });
+      }
       if (page) {
         state.pages.push(page);
         state.expandedSections.add(secId);
