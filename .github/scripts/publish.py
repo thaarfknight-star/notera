@@ -103,11 +103,20 @@ def main() -> int:
     if sha_path.exists():
         upload_asset(rel_id, upload_base, assets, sha_path.name, sha_path.read_bytes(), "text/plain")
 
-    for apk_path in sorted(dist.glob("Notera-*-android-*.apk")):
-        upload_asset(rel_id, upload_base, assets, apk_path.name, apk_path.read_bytes(), "application/vnd.android.package-archive")
-        apk_sha = Path(f"{apk_path}.sha256")
-        if apk_sha.exists():
-            upload_asset(rel_id, upload_base, assets, apk_sha.name, apk_sha.read_bytes(), "text/plain")
+    extra_patterns = [
+        ("*.apk", "application/vnd.android.package-archive"),
+        ("*.aab", "application/octet-stream"),
+        ("*.dmg", "application/x-apple-diskimage"),
+        ("*.AppImage", "application/octet-stream"),
+        ("*.deb", "application/vnd.debian.binary-package"),
+        ("*.rpm", "application/x-rpm"),
+    ]
+    for pat, mime in extra_patterns:
+        for fp in sorted(dist.glob(pat)):
+            upload_asset(rel_id, upload_base, assets, fp.name, fp.read_bytes(), mime)
+            sha_fp = Path(f"{fp}.sha256")
+            if sha_fp.exists():
+                upload_asset(rel_id, upload_base, assets, sha_fp.name, sha_fp.read_bytes(), "text/plain")
 
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     download_url = exe_up["browser_download_url"]

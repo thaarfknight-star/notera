@@ -1,0 +1,17 @@
+{
+  "bundle": {
+    "active": true,
+    "targets": ["dmg", "app", "appimage", "deb", "rpm"],
+    "category": "Office",
+    "shortDescription": "Offline-first lecture notes & study studio",
+    "longDescription": "Notera is a fast, 100% offline-first lecture notes app built with Rust, Tauri v2, and SQLite WAL + FTS5 with full Persian RTL and English support.",
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
+    "linux": {
+      "deb": {
+        "section": "editors"
+      }
+    }
+  }
+}

@@ -3,6 +3,19 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.9.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Full 4-Platform Cross-Platform Release: Windows (Setup), macOS (Universal DMG + native menu bar & Cmd shortcuts), Linux (AppImage/.deb/.rpm), and Android (signed APK + AAB).",
+      "Dedicated Material 3 Android Phone & Tablet UI: Bottom Navigation Bar, FAB, slide-over drawer, swipe-to-trash/favorite, edge swipe-back, hardware back button, visualViewport soft-keyboard formatting bar, haptics, Adaptive Icons, and Android Share-Intent."
+    ],
+    fa: [
+      "انتشار ۴-پلتفرمی کامل: ویندوز (نصاب یکپارچه)، مک (Universal DMG + منوی نیتیو و میانبرهای Cmd)، لینوکس (AppImage/deb/rpm) و اندروید (APK و AAB امضاشده).",
+      "رابط کاربری اختصاصی Material 3 برای گوشی و تبلت اندروید: نوار ناوبری پایین، دکمه شناور FAB، منوی کشویی، ژست سوایپ حذف/برگزیده، دکمه برگشت سخت‌افزاری، نوار فرمت بالای کیبورد نرم، لرزش لمسی، آیکون Adaptive و Share-Intent."
+    ]
+  },
+  {
     version: "0.8.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",

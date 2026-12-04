@@ -15,5 +15,10 @@
     "core:window:allow-close",
     "core:window:allow-start-dragging",
     "core:event:default"
+  ],
+  "platforms": [
+    "windows",
+    "macOS",
+    "linux"
   ]
 }
