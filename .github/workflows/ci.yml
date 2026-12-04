@@ -1,4 +1,4 @@
-name: CI & Release
+name: CI & 4-Platform Release
 
 on:
   push:
@@ -168,6 +168,85 @@ jobs:
           path: dist-release/*
           if-no-files-found: error
 
+  build-macos:
+    if: github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true'
+    needs: [ci, ci-android, prepare-tag]
+    runs-on: macos-latest
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-tag.outputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Tauri CLI
+        run: npm install
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Build Universal macOS DMG (Apple Silicon + Intel)
+        run: |
+          npx tauri build --target universal-apple-darwin --config src-tauri/tauri.desktop.conf.json
+          mkdir -p dist-macos
+          find target/universal-apple-darwin/release/bundle/dmg -name "*.dmg" -exec cp {} dist-macos/ \;
+          ls -lh dist-macos/
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: notera-macos-release
+          path: dist-macos/*
+          if-no-files-found: warn
+
+  build-linux:
+    if: github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true'
+    needs: [ci, ci-android, prepare-tag]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-tag.outputs.tag }}
+
+      - name: Install Linux GTK / WebKit2GTK & packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Tauri CLI
+        run: npm install
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Build Linux AppImage, .deb & .rpm
+        run: |
+          npx tauri build --config src-tauri/tauri.desktop.conf.json --bundles deb,rpm,appimage
+          mkdir -p dist-linux
+          find target/release/bundle -type f \( -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \) -exec cp {} dist-linux/ \;
+          ls -lh dist-linux/
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: notera-linux-release
+          path: dist-linux/*
+          if-no-files-found: warn
+
   build-android:
     if: github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true'
     needs: [ci, ci-android, prepare-tag]
@@ -208,31 +287,36 @@ jobs:
           echo "CC_aarch64_linux_android=$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
 
-      - name: Initialize & Build Notera Android APK (arm64-v8a)
+      - name: Initialize, Patch Manifest/Adaptive Icons & Build Notera Android APK + AAB
         run: |
           VERSION=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')
           npx tauri android init --ci
-          npx tauri android build --apk --target aarch64
+          python3 scripts/patch_android_manifest.py
+          npx tauri android build --apk --aab --target aarch64
           mkdir -p dist-android
           RAW_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
-          if [ -z "$RAW_APK" ]; then
-            echo "ERROR: No APK generated!" >&2
-            exit 1
-          fi
-          OUT_APK="dist-android/Notera-${VERSION}-android-arm64.apk"
-          # Sign unsigned release APK with a deterministic sideload keystore so Android installs it cleanly
+          RAW_AAB=$(find src-tauri/gen/android/app/build/outputs/bundle -name "*.aab" | head -n 1)
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
-          if echo "$RAW_APK" | grep -q "unsigned"; then
-            keytool -genkeypair -v -keystore /tmp/notera-release.jks -storepass notera123 -keypass notera123 -alias notera -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Notera, OU=Mobile, O=Taha Arefi, L=Tehran, C=IR"
-            "$BUILD_TOOLS/zipalign" -v -p 4 "$RAW_APK" /tmp/aligned.apk
-            "$BUILD_TOOLS/apksigner" sign --ks /tmp/notera-release.jks --ks-pass pass:notera123 --key-pass pass:notera123 --out "$OUT_APK" /tmp/aligned.apk
-          else
-            cp "$RAW_APK" "$OUT_APK"
+          keytool -genkeypair -v -keystore /tmp/notera-release.jks -storepass notera123 -keypass notera123 -alias notera -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Notera, OU=Mobile, O=Taha Arefi, L=Tehran, C=IR"
+          if [ -n "$RAW_APK" ]; then
+            OUT_APK="dist-android/Notera-${VERSION}-android-arm64.apk"
+            if echo "$RAW_APK" | grep -q "unsigned"; then
+              "$BUILD_TOOLS/zipalign" -v -p 4 "$RAW_APK" /tmp/aligned.apk
+              "$BUILD_TOOLS/apksigner" sign --ks /tmp/notera-release.jks --ks-pass pass:notera123 --key-pass pass:notera123 --out "$OUT_APK" /tmp/aligned.apk
+            else
+              cp "$RAW_APK" "$OUT_APK"
+            fi
+            sha256sum "$OUT_APK" | awk '{print $1}' > "${OUT_APK}.sha256"
           fi
-          sha256sum "$OUT_APK" | awk '{print $1}' > "${OUT_APK}.sha256"
+          if [ -n "$RAW_AAB" ]; then
+            OUT_AAB="dist-android/Notera-${VERSION}-android-arm64.aab"
+            cp "$RAW_AAB" "$OUT_AAB"
+            jarsigner -keystore /tmp/notera-release.jks -storepass notera123 -keypass notera123 "$OUT_AAB" notera
+            sha256sum "$OUT_AAB" | awk '{print $1}' > "${OUT_AAB}.sha256"
+          fi
           ls -lh dist-android/
 
-      - name: Upload Android APK artifacts
+      - name: Upload Android APK & AAB artifacts
         uses: actions/upload-artifact@v4
         with:
           name: notera-android-release
@@ -241,7 +325,7 @@ jobs:
 
   publish:
     if: github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true'
-    needs: [prepare-tag, build-windows, build-android]
+    needs: [prepare-tag, build-windows, build-macos, build-linux, build-android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -255,13 +339,27 @@ jobs:
           name: notera-windows-release
           path: dist-release
 
-      - name: Download Android APK artifacts
+      - name: Download Android APK & AAB artifacts
         uses: actions/download-artifact@v4
         with:
           name: notera-android-release
           path: dist-release
 
-      - name: Publish GitHub Release (Windows Setup + Android APK) & signed update feed
+      - name: Download macOS artifacts (if built)
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: notera-macos-release
+          path: dist-release
+
+      - name: Download Linux artifacts (if built)
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: notera-linux-release
+          path: dist-release
+
+      - name: Publish 4-Platform GitHub Release & signed update feed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare-tag.outputs.tag }}
