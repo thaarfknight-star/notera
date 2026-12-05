@@ -653,7 +653,9 @@ export async function openFileBackstage({
             <div class="nbs-info-row"><span>${isFa ? "تعداد کل یادداشت‌ها" : "Total Notes"}</span><strong>${formatNumber(state.pages.filter((p) => !p.is_trashed).length)}</strong></div>
             <div class="nbs-info-row"><span>${isFa ? "تعداد دفترچه‌ها" : "Notebooks"}</span><strong>${formatNumber(state.notebooks.length)}</strong></div>
             <div class="nbs-info-row"><span>${isFa ? "تعداد کلمات جزوه فعلی" : "Active Note Words"}</span><strong>${formatNumber(words)}</strong></div>
-            <div class="nbs-info-row"><span>${isFa ? "ناشر" : "Publisher"}</span><strong>Taha Arefi</strong></div>
+            <div class="nbs-info-row"><span>${isFa ? "کپی‌رایت" : "Copyright"}</span><strong>Copyright © 2026 Taha Arefi</strong></div>
+            <div class="nbs-info-row"><span>${isFa ? "تلگرام" : "Telegram"}</span><a href="https://t.me/tha_arf" target="_blank" rel="noopener noreferrer" style="direction:ltr;color:var(--accent,#2563eb);text-decoration:none;font-weight:600;">@tha_arf</a></div>
+            <div class="nbs-info-row"><span>${isFa ? "ایمیل" : "Email"}</span><a href="mailto:thaarfknight@gmail.com" style="direction:ltr;color:var(--accent,#2563eb);text-decoration:none;font-weight:600;">thaarfknight@gmail.com</a></div>
           </div>
         </div>
       `;
