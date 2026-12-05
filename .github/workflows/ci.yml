@@ -307,12 +307,13 @@ jobs:
           RAW_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
           RAW_AAB=$(find src-tauri/gen/android/app/build/outputs/bundle -name "*.aab" | head -n 1)
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
-          keytool -genkeypair -v -keystore /tmp/notera-release.jks -storepass notera123 -keypass notera123 -alias notera -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Notera, OU=Mobile, O=Taha Arefi, L=Tehran, C=IR"
+          KS_PASS=$(openssl rand -hex 16)
+          keytool -genkeypair -v -keystore /tmp/notera-release.jks -storepass "$KS_PASS" -keypass "$KS_PASS" -alias notera -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Notera, OU=Mobile, O=Taha Arefi, L=Tehran, C=IR"
           if [ -n "$RAW_APK" ]; then
             OUT_APK="dist-android/Notera-${VERSION}-android-arm64.apk"
             if echo "$RAW_APK" | grep -q "unsigned"; then
               "$BUILD_TOOLS/zipalign" -v -p 4 "$RAW_APK" /tmp/aligned.apk
-              "$BUILD_TOOLS/apksigner" sign --ks /tmp/notera-release.jks --ks-pass pass:notera123 --key-pass pass:notera123 --out "$OUT_APK" /tmp/aligned.apk
+              "$BUILD_TOOLS/apksigner" sign --ks /tmp/notera-release.jks --ks-pass "pass:${KS_PASS}" --key-pass "pass:${KS_PASS}" --out "$OUT_APK" /tmp/aligned.apk
             else
               cp "$RAW_APK" "$OUT_APK"
             fi
@@ -321,7 +322,7 @@ jobs:
           if [ -n "$RAW_AAB" ]; then
             OUT_AAB="dist-android/Notera-${VERSION}-android-arm64.aab"
             cp "$RAW_AAB" "$OUT_AAB"
-            jarsigner -keystore /tmp/notera-release.jks -storepass notera123 -keypass notera123 "$OUT_AAB" notera
+            jarsigner -keystore /tmp/notera-release.jks -storepass "$KS_PASS" -keypass "$KS_PASS" "$OUT_AAB" notera
             sha256sum "$OUT_AAB" | awk '{print $1}' > "${OUT_AAB}.sha256"
           fi
           ls -lh dist-android/
@@ -334,7 +335,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true'
+    if: always() && github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true' && needs.build-windows.result == 'success' && needs.build-android.result == 'success'
     needs: [prepare-tag, build-windows, build-macos, build-linux, build-android]
     runs-on: ubuntu-latest
     permissions:
