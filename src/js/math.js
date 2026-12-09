@@ -1,6 +1,7 @@
 // Multi-Discipline Offline Formula Engine & Studio (LaTeX + KaTeX + mhchem)
 // Supports Math, Physics, Chemistry (\ce{}), Architecture/Engineering, and Accounting/Finance
 import { getLang } from "./i18n.js";
+import { attachBoxResizer } from "./resize_box.js";
 
 const boundFormulaBoxes = new WeakSet();
 
@@ -254,6 +255,7 @@ export function hydrateFormulaBlocks(surfaceEl, onMutate) {
       renderHost.innerHTML = renderLatexToHtml(tex, displayMode);
     }
 
+    attachBoxResizer(box, { minWidth: 260, minHeight: 96, onResizeEnd: onMutate });
     if (boundFormulaBoxes.has(box)) return;
     boundFormulaBoxes.add(box);
 
@@ -263,7 +265,10 @@ export function hydrateFormulaBlocks(surfaceEl, onMutate) {
           const temp = document.createElement("div");
           temp.innerHTML = buildFormulaBlockHtml(updated);
           if (temp.firstElementChild) {
-            box.replaceWith(temp.firstElementChild);
+            const nextBox = temp.firstElementChild;
+            if (box.hasAttribute("data-box-w")) nextBox.setAttribute("data-box-w", box.getAttribute("data-box-w"));
+            if (box.hasAttribute("data-box-h")) nextBox.setAttribute("data-box-h", box.getAttribute("data-box-h"));
+            box.replaceWith(nextBox);
             hydrateFormulaBlocks(surfaceEl, onMutate);
             onMutate?.();
           }
