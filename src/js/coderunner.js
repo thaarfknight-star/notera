@@ -2,13 +2,15 @@
 import { invoke, isTauriRuntime } from "./api.js";
 import { getLang } from "./i18n.js";
 import { attachBoxResizer } from "./resize_box.js";
+import { IS_MOBILE_OS } from "./platform.js";
+import { runPythonInPyodide } from "./pyodide_runner.js";
 
 const FALLBACK_CATALOG = [
   {
     id: "python",
     name: "Python",
     extension: "py",
-    installed: false,
+    installed: IS_MOBILE_OS,
     version: null,
     executable: null,
     compiled: false,
@@ -382,19 +384,36 @@ function mountCodeRunnerBox(box, runtimes, onMutate, showToast) {
     termBodyEl.innerHTML = `<div class="cr-term-placeholder">${isFa ? "در حال کامپایل و اجرای برنامه..." : "Compiling & running..."}</div>`;
 
     try {
-      if (!isTauriRuntime()) {
-        termStatusEl.className = "cr-term-status err";
-        termStatusEl.textContent = "Desktop Required";
-        termBodyEl.innerHTML = `<div class="cr-term-stderr">Code execution requires the Notera desktop runtime.</div>`;
-        return;
+      const stdinVal = stdinArea.value.length > 0 ? stdinArea.value : "";
+      let res;
+      if (langId === "python" && (IS_MOBILE_OS || !isTauriRuntime())) {
+        res = await runPythonInPyodide(
+          codeArea.value,
+          stdinVal,
+          (statusMsg) => {
+            termStatusEl.className = "cr-term-status running";
+            termStatusEl.textContent = statusMsg;
+            termBodyEl.innerHTML = `<div class="cr-term-placeholder">${escapeHtml(statusMsg)}</div>`;
+          },
+          isFa
+        );
+      } else {
+        if (!isTauriRuntime()) {
+          termStatusEl.className = "cr-term-status err";
+          termStatusEl.textContent = "Desktop Required";
+          termBodyEl.innerHTML = `<div class="cr-term-stderr">${escapeHtml(
+            isFa
+              ? "اجرای این زبان نیازمند نسخه دسکتاپ Notera است. برای اجرای آفلاین، Python را انتخاب کنید."
+              : "This language requires Notera Desktop. Select Python for offline WebAssembly execution."
+          )}</div>`;
+          return;
+        }
+        res = await invoke("run_code_snippet", {
+          language: langId,
+          code: codeArea.value,
+          stdin: stdinVal.length > 0 ? stdinVal : null,
+        });
       }
-
-      const stdinVal = stdinArea.value.length > 0 ? stdinArea.value : null;
-      const res = await invoke("run_code_snippet", {
-        language: langId,
-        code: codeArea.value,
-        stdin: stdinVal,
-      });
 
       termCmdEl.textContent = res.command_line ? `$ ${res.command_line}` : "";
       if (res.ok) {

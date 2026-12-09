@@ -9,6 +9,17 @@ export function detectPlatform() {
   return "windows";
 }
 
+export function detectViewportTier() {
+  const w = window.innerWidth;
+  if (w >= 2200) return "ultrawide";
+  if (w >= 1600) return "qhd";
+  if (w >= 1367) return "desktop";
+  if (w >= 1025) return "laptop";
+  if (w >= 601) return "tablet";
+  if (w >= 381) return "phone";
+  return "phone-sm";
+}
+
 export function detectDeviceClass() {
   const w = window.innerWidth;
   if (w < 600) return "phone";
@@ -55,6 +66,7 @@ export function initPlatformEnvironment() {
 
   const syncDevice = () => {
     root.dataset.device = detectDeviceClass();
+    root.dataset.viewportTier = detectViewportTier();
   };
   syncDevice();
   window.addEventListener("resize", syncDevice, { passive: true });

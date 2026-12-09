@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.2] — Offline Android Python (Pyodide WASM) & 7-Tier Multi-Monitor / Mobile Responsive UI
+### English
+- **Offline Python Execution on Android**: Integrated an isolated Web Worker running real Python 3.12 via Pyodide WebAssembly (`src/js/pyodide_runner.js`) with `stdin`, stdout/stderr capture, 15-second timeout protection, and automatic offline caching after first load.
+- **7-Tier Responsive UI for Windows & Android (`src/css/responsive.css`)**: Tailored layouts for Ultrawide/4K (`>=2200px`), QHD/2K (`1600–2199px`), Full HD (`1367–1599px`), Compact/768p Laptops (`1025–1366px` + short-height tuning), Split-Screen/Tablets (`601–1024px`), Android Phones (`381–600px`), and Compact Phones (`<=380px`). Fixed mobile drawer sync and editor/cards overlap.
+
+### فارسی
+- **اجرای آفلاین پایتون روی نسخه اندروید (Pyodide WebAssembly):** افزودن موتور Python 3.12 در Web Worker ایزوله (`src/js/pyodide_runner.js`) با پشتیبانی از ورودی `stdin`، نمایش خروجی/خطا در ترمینال داخلی، تایم‌اوت ۱۵ ثانیه‌ای و کش خودکار آفلاین پس از اولین بارگذاری.
+- **طراحی ریسپانسیو ۷-سطحی دقیق برای ویندوز و اندروید (`src/css/responsive.css`):** بهینه‌سازی اختصاصی برای هر اندازه صفحه: مانیتورهای Ultrawide و 4K (`>=2200px`)، مانیتورهای 2K/QHD (`1600–2199px`)، فول‌اچ‌دی (`1367–1599px`)، لپ‌تاپ‌های فشرده و 768p (`1025–1366px`)، پنجره نصف‌صفحه و تبلت (`601–1024px`)، گوشی‌های اندروید (`381–600px`) و گوشی‌های کوچک (`<=380px`)، به همراه رفع هم‌پوشانی کارت‌ها و ویرایشگر در موبایل.
+
 ## [0.10.1] — Reliable Rust/Toolchain Detection & Resizable Formula/Code Boxes
 ### English
 - **Improved System Language Detection**: Parallel toolchain probing with automatic fallback search across `%USERPROFILE%\.cargo\bin`, `%CARGO_HOME%\bin`, `%RUSTUP_HOME%\toolchains`, Python, Node.js, Go, JDK, MinGW/MSYS2, .NET, Bun, and Deno directories so Rust (`rustc`) and other installed compilers are reliably detected even when GUI `PATH` is stale.
