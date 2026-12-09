@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.1] — Reliable Rust/Toolchain Detection & Resizable Formula/Code Boxes
+### English
+- **Improved System Language Detection**: Parallel toolchain probing with automatic fallback search across `%USERPROFILE%\.cargo\bin`, `%CARGO_HOME%\bin`, `%RUSTUP_HOME%\toolchains`, Python, Node.js, Go, JDK, MinGW/MSYS2, .NET, Bun, and Deno directories so Rust (`rustc`) and other installed compilers are reliably detected even when GUI `PATH` is stale.
+- **Resizable Formula & Code Boxes**: Added a persistent corner resize handle (`width` & `height`, with double-click to reset) to both Formula Boxes and Code Runner Boxes.
+
+### فارسی
+- **بهبود تشخیص خودکار Rust و زبان‌های نصب‌شده:** اسکن موازی و جستجوی مستقیم در مسیرهای استاندارد نصب (`%USERPROFILE%\.cargo\bin`، `rustup/toolchains`، Python، Node.js، Go، JDK، MinGW/MSYS2 و .NET) تا زبان Rust (`rustc`) و سایر کامپایلرها حتی در صورت به‌روز نبودن `PATH` پنجره برنامه به‌درستی شناسایی و اجرا شوند.
+- **تنظیم اندازه کادر فرمول و کادر برنامه‌نویسی:** افزودن دستگیره تغییر اندازه در گوشه کادرهای فرمول و کدنویسی برای تنظیم دلخواه عرض و ارتفاع (با ذخیره خودکار و دبل‌کلیک برای بازگشت به اندازه پیش‌فرض).
+
 ## [0.10.0] — Multi-Discipline Formula Studio (KaTeX + mhchem) & Inline Code Runner Terminal
 ### English
 - **Complete Multi-Discipline Formula Writing**: Bundled offline KaTeX + `mhchem` chemistry extension with interactive Formula Boxes insertable anywhere in a note (`Ctrl+Shift+M`). Includes categorized templates & symbol picker for **Math, Physics, Chemistry (`\ce{...}`), Architecture/Engineering, and Accounting/Finance**, live preview, captions, double-click editing, and full persistence.

@@ -233,7 +233,7 @@ mod desktop {
 
     const MAX_OUTPUT_BYTES: usize = 256 * 1024;
     const EXEC_TIMEOUT_SECS: u64 = 15;
-    const PROBE_TIMEOUT_MS: u64 = 2500;
+    const PROBE_TIMEOUT_MS: u64 = 5000;
 
     fn configure_cmd(cmd: &mut Command) {
         #[cfg(target_os = "windows")]
@@ -270,6 +270,213 @@ mod desktop {
         out
     }
 
+    fn user_home_dir() -> Option<PathBuf> {
+        std::env::var_os("USERPROFILE")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(PathBuf::from)
+    }
+
+    /// Collect well-known toolchain bin directories that may not yet be in the GUI process PATH
+    /// (e.g., `%USERPROFILE%\.cargo\bin` after installing Rust via rustup on Windows).
+    fn extra_search_dirs(lang_id: &str) -> Vec<PathBuf> {
+        let mut dirs = Vec::new();
+        let home = user_home_dir();
+
+        match lang_id {
+            "rust" => {
+                if let Some(cargo_home) = std::env::var_os("CARGO_HOME") {
+                    dirs.push(PathBuf::from(cargo_home).join("bin"));
+                }
+                if let Some(ref h) = home {
+                    dirs.push(h.join(".cargo").join("bin"));
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    if let Some(rustup_home) = std::env::var_os("RUSTUP_HOME") {
+                        let tc = PathBuf::from(rustup_home).join("toolchains");
+                        if let Ok(entries) = std::fs::read_dir(tc) {
+                            for entry in entries.flatten() {
+                                dirs.push(entry.path().join("bin"));
+                            }
+                        }
+                    } else if let Some(ref h) = home {
+                        let tc = h.join(".rustup").join("toolchains");
+                        if let Ok(entries) = std::fs::read_dir(tc) {
+                            for entry in entries.flatten() {
+                                dirs.push(entry.path().join("bin"));
+                            }
+                        }
+                    }
+                }
+            }
+            "python" => {
+                #[cfg(target_os = "windows")]
+                {
+                    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+                        let py_root = PathBuf::from(local).join("Programs").join("Python");
+                        if let Ok(entries) = std::fs::read_dir(py_root) {
+                            for entry in entries.flatten() {
+                                dirs.push(entry.path());
+                            }
+                        }
+                    }
+                    if let Ok(entries) = std::fs::read_dir("C:\\") {
+                        for entry in entries.flatten() {
+                            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                            if name.starts_with("python3") {
+                                dirs.push(entry.path());
+                            }
+                        }
+                    }
+                }
+            }
+            "javascript" | "typescript" => {
+                #[cfg(target_os = "windows")]
+                {
+                    if let Some(pf) = std::env::var_os("ProgramFiles") {
+                        dirs.push(PathBuf::from(pf).join("nodejs"));
+                    }
+                    if let Some(appdata) = std::env::var_os("APPDATA") {
+                        dirs.push(PathBuf::from(appdata).join("npm"));
+                    }
+                }
+                if let Some(ref h) = home {
+                    dirs.push(h.join(".bun").join("bin"));
+                    dirs.push(h.join(".deno").join("bin"));
+                }
+            }
+            "go" => {
+                #[cfg(target_os = "windows")]
+                {
+                    if let Some(pf) = std::env::var_os("ProgramFiles") {
+                        dirs.push(PathBuf::from(pf).join("Go").join("bin"));
+                    }
+                }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    dirs.push(PathBuf::from("/usr/local/go/bin"));
+                }
+                if let Some(ref h) = home {
+                    dirs.push(h.join("go").join("bin"));
+                }
+            }
+            "java" => {
+                if let Some(jh) = std::env::var_os("JAVA_HOME") {
+                    dirs.push(PathBuf::from(jh).join("bin"));
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    if let Some(pf) = std::env::var_os("ProgramFiles") {
+                        let pf_p = PathBuf::from(pf);
+                        for vendor in ["Eclipse Adoptium", "Java", "Microsoft", "Zulu"] {
+                            if let Ok(entries) = std::fs::read_dir(pf_p.join(vendor)) {
+                                for entry in entries.flatten() {
+                                    dirs.push(entry.path().join("bin"));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "c" | "cpp" => {
+                #[cfg(target_os = "windows")]
+                {
+                    for p in [
+                        "C:\\msys64\\ucrt64\\bin",
+                        "C:\\msys64\\mingw64\\bin",
+                        "C:\\mingw64\\bin",
+                        "C:\\Program Files\\LLVM\\bin",
+                    ] {
+                        dirs.push(PathBuf::from(p));
+                    }
+                }
+            }
+            "csharp" => {
+                #[cfg(target_os = "windows")]
+                {
+                    if let Some(pf) = std::env::var_os("ProgramFiles") {
+                        dirs.push(PathBuf::from(pf).join("dotnet"));
+                    }
+                }
+                if let Some(ref h) = home {
+                    dirs.push(h.join(".dotnet"));
+                }
+            }
+            "php" => {
+                #[cfg(target_os = "windows")]
+                {
+                    for p in ["C:\\php", "C:\\xampp\\php"] {
+                        dirs.push(PathBuf::from(p));
+                    }
+                }
+            }
+            "ruby" => {
+                #[cfg(target_os = "windows")]
+                {
+                    if let Ok(entries) = std::fs::read_dir("C:\\") {
+                        for entry in entries.flatten() {
+                            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                            if name.starts_with("ruby") {
+                                dirs.push(entry.path().join("bin"));
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            dirs.push(PathBuf::from("/opt/homebrew/bin"));
+            dirs.push(PathBuf::from("/usr/local/bin"));
+        }
+
+        dirs
+    }
+
+    fn resolve_program_candidates(lang_id: &str, prog: &str) -> Vec<String> {
+        let mut out = vec![prog.to_string()];
+        let exe_names: Vec<String> = if cfg!(target_os = "windows") {
+            vec![
+                format!("{prog}.exe"),
+                format!("{prog}.cmd"),
+                format!("{prog}.bat"),
+            ]
+        } else {
+            vec![prog.to_string()]
+        };
+
+        for dir in extra_search_dirs(lang_id) {
+            if !dir.is_dir() {
+                continue;
+            }
+            for name in &exe_names {
+                let candidate = dir.join(name);
+                if candidate.is_file() {
+                    let s = candidate.to_string_lossy().into_owned();
+                    if !out.contains(&s) {
+                        out.push(s);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn build_augmented_path(exe_path: &str) -> Option<std::ffi::OsString> {
+        let p = Path::new(exe_path);
+        let parent = p.parent()?;
+        if !parent.is_dir() {
+            return None;
+        }
+        let mut paths = vec![parent.to_path_buf()];
+        if let Some(existing) = std::env::var_os("PATH") {
+            paths.extend(std::env::split_paths(&existing));
+        }
+        std::env::join_paths(paths).ok()
+    }
+
     struct ProcessOutcome {
         stdout: String,
         stderr: String,
@@ -296,6 +503,9 @@ mod desktop {
             .stderr(Stdio::piped())
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONUTF8", "1");
+        if let Some(aug_path) = build_augmented_path(program) {
+            cmd.env("PATH", aug_path);
+        }
         if let Some(dir) = cwd {
             cmd.current_dir(dir);
         }
@@ -362,7 +572,6 @@ mod desktop {
         if outcome.timed_out {
             return None;
         }
-        // Some tools (like `java -version` or `python2`) print version to stderr.
         let combined = if !outcome.stdout.trim().is_empty() {
             outcome.stdout
         } else {
@@ -375,7 +584,6 @@ mod desktop {
             .unwrap_or("")
             .to_string();
         if outcome.exit_code == Some(0) || !first_line.is_empty() {
-            // Filter out Windows Store stub for python3/python
             if first_line.contains("Microsoft Store")
                 || first_line.contains("App execution aliases")
             {
@@ -430,38 +638,46 @@ mod desktop {
         };
 
         for (prog, args) in candidates {
-            if let Some(ver) = probe_binary(prog, args) {
-                return Some(((*prog).to_string(), ver));
+            for resolved in resolve_program_candidates(lang_id, prog) {
+                if let Some(ver) = probe_binary(&resolved, args) {
+                    return Some((resolved, ver));
+                }
             }
         }
         None
     }
 
     pub fn detect_all() -> Vec<LanguageRuntimeInfo> {
-        LANG_SPECS
-            .iter()
-            .map(|spec| {
-                let detected = detect_executable(spec.id);
-                let (installed, executable, version) = match detected {
-                    Some((exe, ver)) => (true, Some(exe), Some(ver)),
-                    None => (false, None, None),
-                };
-                LanguageRuntimeInfo {
-                    id: spec.id.to_string(),
-                    name: spec.name.to_string(),
-                    extension: default_extension(spec),
-                    installed,
-                    version,
-                    executable,
-                    compiled: spec.compiled,
-                    install_hint_fa: spec.install_hint_fa.to_string(),
-                    install_hint_en: spec.install_hint_en.to_string(),
-                    install_cmd: spec.install_cmd.to_string(),
-                    download_url: spec.download_url.to_string(),
-                    default_code: spec.default_code.to_string(),
-                }
-            })
-            .collect()
+        std::thread::scope(|s| {
+            let handles: Vec<_> = LANG_SPECS
+                .iter()
+                .map(|spec| {
+                    s.spawn(move || {
+                        let detected = detect_executable(spec.id);
+                        let (installed, executable, version) = match detected {
+                            Some((exe, ver)) => (true, Some(exe), Some(ver)),
+                            None => (false, None, None),
+                        };
+                        LanguageRuntimeInfo {
+                            id: spec.id.to_string(),
+                            name: spec.name.to_string(),
+                            extension: default_extension(spec),
+                            installed,
+                            version,
+                            executable,
+                            compiled: spec.compiled,
+                            install_hint_fa: spec.install_hint_fa.to_string(),
+                            install_hint_en: spec.install_hint_en.to_string(),
+                            install_cmd: spec.install_cmd.to_string(),
+                            download_url: spec.download_url.to_string(),
+                            default_code: spec.default_code.to_string(),
+                        }
+                    })
+                })
+                .collect();
+
+            handles.into_iter().filter_map(|h| h.join().ok()).collect()
+        })
     }
 
     struct TempDirGuard(PathBuf);
@@ -483,6 +699,14 @@ mod desktop {
         } else {
             stem.to_string()
         }
+    }
+
+    fn display_exe_name(exe: &str) -> String {
+        Path::new(exe)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or(exe)
+            .to_string()
     }
 
     pub fn run_snippet(language: &str, code: &str, stdin_text: Option<&str>) -> CodeRunResult {
@@ -532,6 +756,7 @@ mod desktop {
         };
         let dir = &guard.0;
         let timeout = Duration::from_secs(EXEC_TIMEOUT_SECS);
+        let short_exe = display_exe_name(&exe);
 
         match spec.id {
             "python" => {
@@ -540,10 +765,11 @@ mod desktop {
                     return err_result("run", format!("Write error: {e}"));
                 }
                 let src_s = src.to_string_lossy().into_owned();
-                let (args, cmd_line): (Vec<&str>, String) = if exe == "py" {
+                let (args, cmd_line): (Vec<&str>, String) = if short_exe.eq_ignore_ascii_case("py")
+                {
                     (vec!["-3", &src_s], "py -3 main.py".to_string())
                 } else {
-                    (vec![&src_s], format!("{exe} main.py"))
+                    (vec![&src_s], format!("{short_exe} main.py"))
                 };
                 finish_run(&exe, &args, dir, stdin_text, timeout, cmd_line)
             }
@@ -559,7 +785,7 @@ mod desktop {
                     dir,
                     stdin_text,
                     timeout,
-                    format!("{exe} main.js"),
+                    format!("{short_exe} main.js"),
                 )
             }
             "typescript" => {
@@ -568,14 +794,15 @@ mod desktop {
                     return err_result("run", format!("Write error: {e}"));
                 }
                 let src_s = src.to_string_lossy().into_owned();
-                let (args, cmd_line): (Vec<&str>, String) = match exe.as_str() {
-                    "deno" => (
-                        vec!["run", "--quiet", &src_s],
-                        "deno run main.ts".to_string(),
-                    ),
-                    "bun" => (vec!["run", &src_s], "bun run main.ts".to_string()),
-                    _ => (vec![&src_s], format!("{exe} main.ts")),
-                };
+                let (args, cmd_line): (Vec<&str>, String) =
+                    match short_exe.to_ascii_lowercase().as_str() {
+                        "deno" => (
+                            vec!["run", "--quiet", &src_s],
+                            "deno run main.ts".to_string(),
+                        ),
+                        "bun" => (vec!["run", &src_s], "bun run main.ts".to_string()),
+                        _ => (vec![&src_s], format!("{short_exe} main.ts")),
+                    };
                 finish_run(&exe, &args, dir, stdin_text, timeout, cmd_line)
             }
             "c" | "cpp" => {
@@ -592,7 +819,7 @@ mod desktop {
                 } else {
                     vec!["-std=c11", &src_s, "-o", &out_s]
                 };
-                let compile_cmd = format!("{exe} main.{ext} -o program");
+                let compile_cmd = format!("{short_exe} main.{ext} -o program");
                 match run_command_with_timeout(&exe, &compile_args, Some(dir), None, timeout) {
                     Ok(c) if c.exit_code == Some(0) && !c.timed_out => {
                         let mut res = finish_run(
@@ -631,11 +858,17 @@ mod desktop {
                 }
                 let src_s = src.to_string_lossy().into_owned();
                 let compile_cmd = format!("javac {class_name}.java");
-                match run_command_with_timeout("javac", &[&src_s], Some(dir), None, timeout) {
+                let java_bin = Path::new(&exe)
+                    .parent()
+                    .map(|p| p.join(exe_name("java")))
+                    .filter(|p| p.is_file())
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "java".to_string());
+                match run_command_with_timeout(&exe, &[&src_s], Some(dir), None, timeout) {
                     Ok(c) if c.exit_code == Some(0) && !c.timed_out => {
                         let dir_s = dir.to_string_lossy().into_owned();
                         let mut res = finish_run(
-                            "java",
+                            &java_bin,
                             &["-cp", &dir_s, &class_name],
                             dir,
                             stdin_text,
@@ -782,7 +1015,7 @@ mod desktop {
                         dir,
                         stdin_text,
                         timeout,
-                        format!("{exe} -File script.ps1"),
+                        format!("{short_exe} -File script.ps1"),
                     )
                 } else {
                     let src = dir.join("script.sh");
@@ -796,7 +1029,7 @@ mod desktop {
                         dir,
                         stdin_text,
                         timeout,
-                        format!("{exe} script.sh"),
+                        format!("{short_exe} script.sh"),
                     )
                 }
             }
@@ -959,6 +1192,7 @@ mod tests {
         assert!(langs.len() >= 10);
         assert!(langs.iter().any(|l| l.id == "python"));
         assert!(langs.iter().any(|l| l.id == "cpp"));
+        assert!(langs.iter().any(|l| l.id == "rust"));
         assert!(langs.iter().any(|l| l.id == "javascript"));
     }
 }

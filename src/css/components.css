@@ -2322,3 +2322,100 @@ html[data-theme="dark"] .ui-ico {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   v0.10.1 — Resizable Formula Box & Code Runner Box
+   ========================================================================== */
+.notera-formula-box,
+.notera-code-runner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.notera-formula-box.is-resizing,
+.notera-code-runner.is-resizing {
+  outline: 2px solid var(--notera-blue);
+  user-select: none;
+}
+.notera-formula-box.has-custom-height .formula-box-render {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+.notera-code-runner.has-custom-height .cr-editor-wrap {
+  flex: 1 1 auto;
+  min-height: 90px;
+  overflow: hidden;
+}
+.notera-code-runner.has-custom-height .cr-code-area,
+.notera-code-runner.has-custom-height .cr-gutter {
+  height: 100%;
+  resize: none;
+}
+.notera-code-runner.has-custom-height .cr-terminal {
+  flex: 0 0 auto;
+}
+
+.notera-resize-handle {
+  position: absolute;
+  bottom: 2px;
+  inset-inline-end: 2px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  z-index: 6;
+  border-radius: 4px;
+  opacity: 0.65;
+  transition: opacity 120ms ease, background 120ms ease;
+  background-image: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--text-muted) 45%,
+    var(--text-muted) 54%,
+    transparent 54%,
+    transparent 68%,
+    var(--text-muted) 68%,
+    var(--text-muted) 77%,
+    transparent 77%
+  );
+}
+html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
+  cursor: nesw-resize;
+  background-image: linear-gradient(
+    225deg,
+    transparent 45%,
+    var(--text-muted) 45%,
+    var(--text-muted) 54%,
+    transparent 54%,
+    transparent 68%,
+    var(--text-muted) 68%,
+    var(--text-muted) 77%,
+    transparent 77%
+  );
+}
+.notera-code-runner > .notera-resize-handle {
+  cursor: nwse-resize;
+  background-image: linear-gradient(
+    135deg,
+    transparent 45%,
+    #8b949e 45%,
+    #8b949e 54%,
+    transparent 54%,
+    transparent 68%,
+    #8b949e 68%,
+    #8b949e 77%,
+    transparent 77%
+  );
+}
+.notera-resize-handle:hover {
+  opacity: 1;
+  background-color: rgba(65, 105, 225, 0.16);
+}
+
+@media print {
+  .notera-resize-handle {
+    display: none !important;
+  }
+}

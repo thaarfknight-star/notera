@@ -1,6 +1,7 @@
 // Inline Code Runner & VSCode-Style Terminal with System Language Auto-Detection
 import { invoke, isTauriRuntime } from "./api.js";
 import { getLang } from "./i18n.js";
+import { attachBoxResizer } from "./resize_box.js";
 
 const FALLBACK_CATALOG = [
   {
@@ -177,7 +178,12 @@ function updateLineNumbers(textarea, gutter) {
     out += i + "\n";
   }
   gutter.textContent = out;
-  // Auto-size height smoothly within sensible bounds
+  const outer = textarea.closest(".notera-code-runner");
+  if (outer && outer.classList.contains("has-custom-height")) {
+    textarea.style.height = "100%";
+    gutter.style.height = "100%";
+    return;
+  }
   textarea.style.height = "auto";
   const targetH = Math.max(110, Math.min(420, textarea.scrollHeight + 4));
   textarea.style.height = `${targetH}px`;
@@ -548,6 +554,15 @@ function mountCodeRunnerBox(box, runtimes, onMutate, showToast) {
     }
   });
 
+  attachBoxResizer(box, {
+    minWidth: 360,
+    minHeight: 240,
+    onResizeEnd: () => {
+      updateLineNumbers(codeArea, gutterEl);
+      onMutate?.();
+    },
+  });
+  updateLineNumbers(codeArea, gutterEl);
   mountedCodeBoxes.add(box);
 }
 

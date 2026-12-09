@@ -3,6 +3,19 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.10.1",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Reliable Rust & Toolchain Auto-Detection: Parallel scanning with fallback checks in ~/.cargo/bin, rustup toolchains, and standard Windows/macOS/Linux install paths so Rust (rustc) and other compilers are always found.",
+      "Resizable Formula & Code Runner Boxes: Drag the corner resize handle to adjust width and height of any Formula Box or Code Box (double-click handle to reset)."
+    ],
+    fa: [
+      "تشخیص دقیق Rust و زبان‌های نصب‌شده: اسکن موازی و بررسی مسیرهای استاندارد نصب (.cargo/bin و rustup/toolchains) برای شناسایی مطمئن Rust و سایر کامپایلرها روی ویندوز.",
+      "قابلیت تنظیم اندازه کل کادر فرمول و کادر برنامه‌نویسی با کشیدن دستگیره گوشه کادر (ذخیره خودکار اندازه و دبل‌کلیک برای بازگشت به حالت پیش‌فرض)."
+    ]
+  },
+  {
     version: "0.10.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
