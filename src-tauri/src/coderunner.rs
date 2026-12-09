@@ -1094,23 +1094,42 @@ mod mobile {
     pub fn detect_all() -> Vec<LanguageRuntimeInfo> {
         LANG_SPECS
             .iter()
-            .map(|spec| LanguageRuntimeInfo {
-                id: spec.id.to_string(),
-                name: spec.name.to_string(),
-                extension: default_extension(spec),
-                installed: false,
-                version: None,
-                executable: None,
-                compiled: spec.compiled,
-                install_hint_fa:
-                    "اجرای مستقیم کد روی نسخه دسکتاپ (ویندوز، مک و لینوکس) پشتیبانی می‌شود."
-                        .to_string(),
-                install_hint_en:
-                    "Local code execution is supported on Notera Desktop (Windows, macOS, Linux)."
-                        .to_string(),
-                install_cmd: spec.install_cmd.to_string(),
-                download_url: spec.download_url.to_string(),
-                default_code: spec.default_code.to_string(),
+            .map(|spec| {
+                let is_python = spec.id == "python";
+                LanguageRuntimeInfo {
+                    id: spec.id.to_string(),
+                    name: spec.name.to_string(),
+                    extension: default_extension(spec),
+                    installed: is_python,
+                    version: if is_python {
+                        Some("Python 3.12 (Offline WASM)".to_string())
+                    } else {
+                        None
+                    },
+                    executable: if is_python {
+                        Some("pyodide-wasm".to_string())
+                    } else {
+                        None
+                    },
+                    compiled: spec.compiled,
+                    install_hint_fa: if is_python {
+                        "پایتون به‌صورت آفلاین روی اندروید (موتور Pyodide WASM) آماده اجراست."
+                            .to_string()
+                    } else {
+                        "اجرای این زبان روی نسخه دسکتاپ پشتیبانی می‌شود؛ روی اندروید می‌توانید از Python (آفلاین) استفاده کنید."
+                            .to_string()
+                    },
+                    install_hint_en: if is_python {
+                        "Python runs directly on Android via the offline Pyodide WebAssembly engine."
+                            .to_string()
+                    } else {
+                        "This language runs on Notera Desktop; on Android you can run Python offline."
+                            .to_string()
+                    },
+                    install_cmd: spec.install_cmd.to_string(),
+                    download_url: spec.download_url.to_string(),
+                    default_code: spec.default_code.to_string(),
+                }
             })
             .collect()
     }
@@ -1119,7 +1138,7 @@ mod mobile {
         CodeRunResult {
             ok: false,
             stdout: String::new(),
-            stderr: "Local code execution is available on Notera Desktop (Windows, macOS, Linux)."
+            stderr: "Local native execution is available on Desktop. On Android, Python runs in-app via Offline WASM."
                 .to_string(),
             exit_code: None,
             duration_ms: 0,

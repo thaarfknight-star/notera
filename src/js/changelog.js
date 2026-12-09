@@ -3,6 +3,19 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.10.2",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Offline Python 3.12 Execution on Android (Pyodide WebAssembly): Run Python code directly inside Notera Android with stdin support, terminal output, and offline caching after first load.",
+      "7-Tier Responsive UI for Windows & Android: Precision layouts tuned individually for 4K/Ultrawide, 2K/QHD, Full HD, 1366x768 Laptops, Tablets/Split-Screen, Android Phones, and Compact Phones."
+    ],
+    fa: [
+      "اجرای آفلاین پایتون روی نسخه اندروید (موتور Pyodide WASM): اجرای مستقیم کد Python داخل Notera اندروید با ورودی stdin، ترمینال داخلی و کارکرد کاملاً آفلاین پس از اولین بارگذاری.",
+      "طراحی ریسپانسیو ۷-سطحی دقیق برای ویندوز و اندروید: تنظیم اختصاصی چیدمان، فونت و نوار ابزار برای مانیتورهای 4K/Ultrawide، 2K/QHD، Full HD، لپ‌تاپ‌های 1366×768، تبلت/نصف‌صفحه و گوشی‌های اندروید."
+    ]
+  },
+  {
     version: "0.10.1",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
