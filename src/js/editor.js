@@ -3,10 +3,11 @@ import { detectDirection } from "./bidi.js";
 import { getLang } from "./i18n.js";
 
 export class RichEditor {
-  constructor(surfaceEl, toolbarEl, onChange) {
+  constructor(surfaceEl, toolbarEl, onChange, onHydrate = null) {
     this.el = surfaceEl;
     this.toolbar = toolbarEl;
     this.onChange = onChange;
+    this.onHydrate = onHydrate;
     this.history = [];
     this.historyIdx = -1;
     this.suppressInput = false;
@@ -34,7 +35,8 @@ export class RichEditor {
     }
     this.syncCheckboxesFromAttr();
     this.applyAutoBidi();
-    this.history = [this.el.innerHTML];
+    this.onHydrate?.();
+    this.history = [this.getHtml()];
     this.historyIdx = 0;
     this.updateUndoRedoButtons();
     this.suppressInput = false;
@@ -42,7 +44,11 @@ export class RichEditor {
 
   getHtml() {
     this.syncCheckboxesToAttr();
-    return this.el.innerHTML;
+    const clone = this.el.cloneNode(true);
+    clone.querySelectorAll(".notera-code-runner").forEach((box) => {
+      box.innerHTML = '<div class="cr-loading-placeholder"></div>';
+    });
+    return clone.innerHTML;
   }
 
   getPlainText() {
@@ -75,6 +81,7 @@ export class RichEditor {
     this.suppressInput = true;
     this.el.innerHTML = html;
     this.syncCheckboxesFromAttr();
+    this.onHydrate?.();
     this.updateUndoRedoButtons();
     this.suppressInput = false;
     this.emitChange();
@@ -90,7 +97,7 @@ export class RichEditor {
   applyAutoBidi() {
     const fallback = getLang() === "fa" ? "rtl" : "ltr";
     this.el.querySelectorAll("p, h1, h2, h3, li, blockquote, div").forEach((node) => {
-      if (node.closest("pre")) return;
+      if (node.closest("pre, .notera-formula-box, .notera-code-runner, .notera-math-block")) return;
       const text = (node.textContent || "").trim();
       if (text) node.setAttribute("dir", detectDirection(text, fallback));
     });
@@ -173,6 +180,7 @@ export class RichEditor {
 
   insertHtml(html) {
     document.execCommand("insertHTML", false, html);
+    this.onHydrate?.();
   }
 
   insertImageFile(file) {

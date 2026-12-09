@@ -1725,3 +1725,600 @@ html[data-theme="dark"] .ui-ico {
     gap: 6mm;
   }
 }
+
+/* ==========================================================================
+   v0.10.0 — Multi-Discipline Formula Box & Formula Studio (KaTeX + mhchem)
+   ========================================================================== */
+.rt-btn-accent {
+  background: var(--bg-active-pill);
+  color: var(--text-active);
+  font-weight: 600;
+}
+.rt-btn-accent:hover {
+  background: var(--notera-blue);
+  color: #ffffff;
+}
+.rt-btn-code {
+  background: var(--notera-teal-soft);
+  color: var(--notera-teal);
+  font-weight: 600;
+}
+.rt-btn-code:hover {
+  background: var(--notera-teal);
+  color: #ffffff;
+}
+
+.notera-formula-box {
+  margin: 14px 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  user-select: none;
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+.notera-formula-box:hover {
+  border-color: var(--notera-blue);
+  box-shadow: var(--shadow-card-hover);
+}
+.formula-box-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+.formula-box-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.formula-disc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--bg-active-pill);
+  color: var(--text-active);
+  font-weight: 600;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.formula-box-caption {
+  color: var(--text-secondary);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.formula-box-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.formula-mini-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
+}
+.formula-mini-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+.formula-mini-btn.danger:hover {
+  background: rgba(224, 79, 95, 0.14);
+  color: var(--notera-danger);
+  border-color: var(--notera-danger);
+}
+.formula-box-render {
+  padding: 16px 20px;
+  overflow-x: auto;
+  text-align: center;
+  font-size: 1.15em;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.formula-box-render .katex-display {
+  margin: 0.25em 0;
+}
+.formula-empty-hint {
+  color: var(--text-muted);
+}
+
+/* Formula Studio Modal */
+.modal-formula-studio {
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+.formula-studio-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-active-pill);
+  color: var(--text-active);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  font-weight: 700;
+}
+.formula-studio-body {
+  overflow-y: auto;
+  max-height: 72vh;
+}
+.formula-disc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.formula-disc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--motion-fast);
+}
+.formula-disc-tab:hover {
+  border-color: var(--notera-blue);
+  color: var(--text-primary);
+}
+.formula-disc-tab.active {
+  background: var(--notera-blue);
+  border-color: var(--notera-blue);
+  color: #ffffff;
+}
+.formula-templates-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+}
+.formula-tpl-pill {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--motion-fast);
+}
+.formula-tpl-pill:hover {
+  border-color: var(--notera-blue);
+  background: var(--bg-active-pill);
+  color: var(--text-active);
+}
+.formula-symbols-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.formula-sym-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  cursor: pointer;
+  transition: all var(--motion-fast);
+}
+.formula-sym-btn:hover {
+  border-color: var(--notera-blue);
+  background: var(--bg-active-pill);
+  color: var(--text-active);
+}
+.formula-input-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+.formula-field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
+}
+.formula-caption-input,
+.formula-tex-input {
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  padding: 8px 10px;
+  font-size: 13.5px;
+}
+.formula-tex-input {
+  font-family: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+  line-height: 1.5;
+  resize: vertical;
+}
+.formula-status-line {
+  font-size: 11.5px;
+  margin-top: 5px;
+  min-height: 18px;
+}
+.formula-status-line.ok {
+  color: var(--notera-teal);
+}
+.formula-status-line.err {
+  color: var(--notera-danger);
+}
+.formula-preview-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 10px 0 6px;
+}
+.math-preview-box.has-error {
+  border-color: var(--notera-danger);
+  opacity: 0.85;
+}
+
+/* ==========================================================================
+   v0.10.0 — Inline Code Runner & VSCode-Style Terminal
+   ========================================================================== */
+.notera-code-runner {
+  margin: 16px 0;
+  border-radius: var(--radius-md);
+  border: 1px solid #2b3446;
+  background: #1e1e1e;
+  color: #d4d4d4;
+  box-shadow: 0 8px 24px rgba(10, 18, 32, 0.22);
+  overflow: hidden;
+  user-select: text;
+  direction: ltr;
+  text-align: left;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+.cr-loading-placeholder {
+  padding: 16px;
+  color: #858585;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 12.5px;
+}
+.cr-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #252526;
+  border-bottom: 1px solid #333333;
+}
+.cr-header-left,
+.cr-header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cr-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+}
+.cr-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.cr-dot.red { background: #ff5f56; }
+.cr-dot.yellow { background: #ffbd2e; }
+.cr-dot.green { background: #27c93f; }
+
+.cr-lang-select {
+  background: #3c3c3c;
+  color: #f3f3f3;
+  border: 1px solid #4d4d4d;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 240px;
+}
+.cr-filename-input {
+  background: #1e1e1e;
+  color: #cccccc;
+  border: 1px solid #3c3c3c;
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 12px;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  width: 92px;
+}
+.cr-ext-badge {
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 11.5px;
+  color: #9cdcfe;
+  margin-left: -4px;
+}
+.cr-scan-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(36, 168, 154, 0.18);
+  color: #4ec9b0;
+  font-weight: 600;
+}
+.cr-btn {
+  border: 1px solid #3e3e42;
+  background: #2d2d30;
+  color: #e0e0e0;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.cr-btn:hover {
+  background: #3e3e42;
+  border-color: #5a5a5f;
+}
+.cr-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.cr-btn-run {
+  background: #1f8b4c;
+  border-color: #25a55a;
+  color: #ffffff;
+  font-weight: 600;
+}
+.cr-btn-run:hover {
+  background: #25a55a;
+}
+.cr-btn.danger:hover {
+  background: #6b222a;
+  border-color: #e04f5f;
+  color: #ffccd2;
+}
+
+.cr-missing-banner {
+  background: #2c2416;
+  border-bottom: 1px solid #5c4620;
+  padding: 10px 14px;
+  color: #f3d28f;
+  font-size: 12.5px;
+}
+.cr-missing-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.cr-missing-desc {
+  color: #e2cfa8;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.cr-missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cr-install-cmd {
+  background: #181818;
+  color: #9cdcfe;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid #3c3c3c;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 11.5px;
+}
+.cr-download-link {
+  color: #6cb6ff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 12px;
+}
+.cr-download-link:hover {
+  text-decoration: underline;
+}
+.cr-mini-btn {
+  border: 1px solid #4a4a4e;
+  background: #2d2d30;
+  color: #dcdcdc;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cr-mini-btn:hover {
+  background: #3e3e42;
+}
+
+.cr-editor-wrap {
+  display: flex;
+  background: #1e1e1e;
+  position: relative;
+}
+.cr-gutter {
+  margin: 0;
+  padding: 12px 10px 12px 12px;
+  min-width: 42px;
+  text-align: right;
+  color: #6e7681;
+  background: #1b1b1c;
+  border-right: 1px solid #2b2b2c;
+  font-family: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow: hidden;
+  user-select: none;
+}
+.cr-code-area {
+  flex: 1;
+  width: 100%;
+  min-height: 110px;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: #1e1e1e;
+  color: #e6edf3;
+  padding: 12px 14px;
+  font-family: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  tab-size: 4;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.cr-stdin-wrap {
+  background: #232326;
+  border-top: 1px solid #333333;
+  padding: 8px 12px;
+}
+.cr-stdin-label {
+  font-size: 11.5px;
+  color: #9da5b4;
+  margin-bottom: 4px;
+}
+.cr-stdin-area {
+  width: 100%;
+  background: #181818;
+  color: #d4d4d4;
+  border: 1px solid #3c3c3c;
+  border-radius: 5px;
+  padding: 6px 8px;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 12.5px;
+  resize: vertical;
+}
+
+.cr-terminal {
+  background: #141416;
+  border-top: 1px solid #333333;
+}
+.cr-term-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  background: #1b1b1d;
+  border-bottom: 1px solid #2a2a2d;
+}
+.cr-term-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.cr-term-tab {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e5e5e5;
+  border-bottom: 2px solid #4169e1;
+  padding-bottom: 2px;
+}
+.cr-term-cmd {
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 11.5px;
+  color: #8b949e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cr-term-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cr-term-status {
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 99px;
+}
+.cr-term-status.ok {
+  background: rgba(39, 201, 63, 0.16);
+  color: #56d364;
+}
+.cr-term-status.err {
+  background: rgba(248, 81, 73, 0.18);
+  color: #ff7b72;
+}
+.cr-term-status.warn {
+  background: rgba(210, 153, 34, 0.2);
+  color: #e3b341;
+}
+.cr-term-status.running {
+  background: rgba(65, 105, 225, 0.22);
+  color: #79c0ff;
+}
+.cr-term-body {
+  padding: 10px 14px;
+  max-height: 240px;
+  overflow: auto;
+  font-family: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.cr-term-placeholder {
+  color: #6e7681;
+  font-style: italic;
+}
+.cr-term-stdout {
+  margin: 0;
+  color: #e6edf3;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cr-term-stderr {
+  margin: 6px 0 0;
+  color: #ff7b72;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media print {
+  .formula-box-actions,
+  .cr-header-right,
+  .cr-missing-banner,
+  .cr-stdin-wrap {
+    display: none !important;
+  }
+}

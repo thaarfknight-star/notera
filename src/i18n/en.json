@@ -43,7 +43,9 @@
     "addTagPlaceholder": "+ Add tag (Enter)",
     "saved": "Saved",
     "saving": "Saving...",
-    "emptyTitle": "Select or create a note to start writing."
+    "emptyTitle": "Select or create a note to start writing.",
+    "formulaBtn": "Formula",
+    "codeRunnerBtn": "Code & Terminal"
   },
   "settings": {
     "title": "Settings",
