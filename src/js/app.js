@@ -5,6 +5,8 @@ import { formatDate } from "./jalali.js";
 import { detectDirection } from "./bidi.js";
 import { attachDraggable } from "./dnd.js";
 import { RichEditor } from "./editor.js";
+import { hydrateFormulaBlocks, openMathModal } from "./math.js";
+import { hydrateCodeRunnerBlocks, createNewCodeRunnerHtml, getSystemRuntimes } from "./coderunner.js";
 import { InkAnnotationLayer } from "./ink.js";
 import { AudioNotesController } from "./audio.js";
 import { state, loadInitialWorkspace, schedulePageAutosave, persistSettings } from "./state.js";
@@ -61,6 +63,7 @@ const dom = {
   btnRecordAudio: document.getElementById("btnRecordAudio"),
   audioClipsBar: document.getElementById("audioClipsBar"),
   btnInsertMathEq: document.getElementById("btnInsertMathEq"),
+  btnInsertCodeRunner: document.getElementById("btnInsertCodeRunner"),
   btnBackupZip: document.getElementById("btnBackupZip"),
   btnRestoreZip: document.getElementById("btnRestoreZip"),
   themeSwitch: document.getElementById("themeSwitch"),
@@ -703,10 +706,26 @@ async function init() {
     onAutosaveStatus("saved");
   });
 
-  richEditor = new RichEditor(dom.editorSurface, dom.richToolbar, ({ html, text }) => {
-    if (!state.activePageId) return;
-    schedulePageAutosave(state.activePageId, dom.editorTitle.value, text, html, onAutosaveStatus);
-  });
+  const hydrateInteractiveBlocks = () => {
+    const onBlockMutate = () => {
+      richEditor?.pushHistorySnapshot();
+      richEditor?.emitChange();
+    };
+    hydrateFormulaBlocks(dom.editorSurface, onBlockMutate);
+    hydrateCodeRunnerBlocks(dom.editorSurface, onBlockMutate, showToast);
+  };
+
+  richEditor = new RichEditor(
+    dom.editorSurface,
+    dom.richToolbar,
+    ({ html, text }) => {
+      if (!state.activePageId) return;
+      schedulePageAutosave(state.activePageId, dom.editorTitle.value, text, html, onAutosaveStatus);
+    },
+    hydrateInteractiveBlocks
+  );
+  // Pre-warm system language scan silently on startup
+  getSystemRuntimes(false).catch(() => {});
 
   await loadInitialWorkspace();
   applyTheme(state.settings.theme);
@@ -995,14 +1014,35 @@ async function init() {
     else showToast(t("toasts.indexRebuilt"));
   });
 
-  dom.btnInsertMathEq.addEventListener("click", async () => {
-    const mod = await import("./math.js");
-    mod.openMathModal((eqHtml) => {
+  const openFormulaStudio = () => {
+    openMathModal((eqHtml) => {
       dom.editorSurface.focus();
       richEditor.insertHtml(eqHtml);
       richEditor.pushHistorySnapshot();
       richEditor.emitChange();
     });
+  };
+
+  const insertCodeRunnerBox = async () => {
+    const html = await createNewCodeRunnerHtml();
+    dom.editorSurface.focus();
+    richEditor.insertHtml(html);
+    richEditor.pushHistorySnapshot();
+    richEditor.emitChange();
+  };
+
+  dom.btnInsertMathEq.addEventListener("click", openFormulaStudio);
+  dom.btnInsertCodeRunner?.addEventListener("click", insertCodeRunnerBox);
+
+  window.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || !state.activePageId) return;
+    if (e.code === "KeyM") {
+      e.preventDefault();
+      openFormulaStudio();
+    } else if (e.code === "KeyK") {
+      e.preventDefault();
+      insertCodeRunnerBox();
+    }
   });
 
   dom.btnBackupZip.addEventListener("click", async () => {

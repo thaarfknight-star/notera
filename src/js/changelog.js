@@ -3,6 +3,19 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.10.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Multi-Discipline Formula Studio (Offline KaTeX + mhchem): Insert editable Formula Boxes anywhere in a note (Ctrl+Shift+M) with templates and symbol palettes for Math, Physics, Chemistry (\\ce{...}), Architecture/Engineering, and Accounting/Finance.",
+      "Inline Code Runner & VSCode-Style Terminal (Ctrl+Shift+K): Auto-detects installed languages on your system (Python, JS/TS, C/C++, Java, Rust, Go, C#, PHP, Ruby, Shell), runs code with stdin & timeout protection, guides installation of missing runtimes, and exports standalone source files."
+    ],
+    fa: [
+      "استودیو فرمول‌نویسی کامل چندرشته‌ای (آفلاین با KaTeX + mhchem): درج کادر فرمول قابل ویرایش در هر جای صفحه (Ctrl+Shift+M) با قالب‌ها و نمادهای آماده ریاضی، فیزیک، شیمی، معماری و حسابداری.",
+      "کادر برنامه‌نویسی و ترمینال سبک VSCode درون فایل (Ctrl+Shift+K): تشخیص خودکار زبان‌های نصب‌شده سیستم، اجرای کد با ورودی stdin و ترمینال داخلی، راهنمای نصب زبان‌های جدید و ذخیره کد به صورت فایل جداگانه."
+    ]
+  },
+  {
     version: "0.9.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",

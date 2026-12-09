@@ -1,3 +1,4 @@
+mod coderunner;
 mod crypto;
 mod db;
 mod io;
@@ -751,6 +752,49 @@ async fn save_exported_file_dialog(
     .map_err(|e| format!("task join error: {e}"))?
 }
 
+#[tauri::command]
+async fn detect_installed_languages() -> Result<Vec<coderunner::LanguageRuntimeInfo>, String> {
+    tauri::async_runtime::spawn_blocking(coderunner::detect_installed_languages)
+        .await
+        .map_err(|e| format!("language scan failed: {e}"))
+}
+
+#[tauri::command]
+async fn run_code_snippet(
+    language: String,
+    code: String,
+    stdin: Option<String>,
+) -> Result<coderunner::CodeRunResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        coderunner::run_code_snippet(&language, &code, stdin.as_deref())
+    })
+    .await
+    .map_err(|e| format!("code runner task failed: {e}"))
+}
+
+#[tauri::command]
+async fn save_code_file_dialog(
+    default_name: String,
+    language: String,
+    extension: String,
+    code: String,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let ext = coderunner::resolve_extension(&language, &extension);
+        let stem = coderunner::sanitize_file_stem(&default_name);
+        let file_name = format!("{stem}.{ext}");
+        let filter_label = format!("{} Source (*.{ext})", language.to_uppercase());
+        let Some(path) = save_file_native(&file_name, &filter_label, &[ext.as_str(), "txt"]) else {
+            return Ok(None);
+        };
+        std::fs::write(&path, code.as_bytes())
+            .map_err(|e| format!("Failed saving code file: {e}"))?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|e| format!("save code task failed: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -816,6 +860,9 @@ pub fn run() {
             restart_app,
             list_system_printers,
             save_exported_file_dialog,
+            detect_installed_languages,
+            run_code_snippet,
+            save_code_file_dialog,
         ]);
 
     if let Err(err) = builder.run(tauri::generate_context!()) {

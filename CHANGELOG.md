@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.0] — Multi-Discipline Formula Studio (KaTeX + mhchem) & Inline Code Runner Terminal
+### English
+- **Complete Multi-Discipline Formula Writing**: Bundled offline KaTeX + `mhchem` chemistry extension with interactive Formula Boxes insertable anywhere in a note (`Ctrl+Shift+M`). Includes categorized templates & symbol picker for **Math, Physics, Chemistry (`\ce{...}`), Architecture/Engineering, and Accounting/Finance**, live preview, captions, double-click editing, and full persistence.
+- **Inline Code Runner & VSCode-Style Terminal**: Insert executable Code Boxes anywhere in a note (`Ctrl+Shift+K`) with automatic system scanning (`detect_installed_languages`) across 12 languages (Python, JavaScript, TypeScript, C, C++, Java, Rust, Go, C#, PHP, Ruby, PowerShell/Bash). Features a VSCode-style dark editor with line numbers, `stdin` support, timeout-guarded execution (`run_code_snippet`), embedded terminal output, missing-language install guidance (`winget` + official download), and one-click standalone source file export (`save_code_file_dialog`).
+
+### فارسی
+- **فرمول‌نویسی کامل چندرشته‌ای (آفلاین با KaTeX + mhchem)**: امکان درج کادر فرمول در هر جای جزوه (`Ctrl+Shift+M`) با استودیوی فرمول‌نویسی شامل قالب‌ها و نمادهای آماده برای **ریاضی، فیزیک، شیمی (`\ce{...}`)، معماری و مهندسی، و حسابداری و مالی**، پیش‌نمایش زنده، عنوان کادر و ویرایش با دبل‌کلیک.
+- **کادر برنامه‌نویسی و ترمینال سبک VSCode درون فایل**: ویژه دانشجویان کامپیوتر — درج کادر کدنویسی در هر جای جزوه (`Ctrl+Shift+K`)، اسکن خودکار سیستم برای تشخیص زبان‌های نصب‌شده (Python، Node.js، TypeScript، C، C++، Java، Rust، Go، C#، PHP، Ruby، PowerShell/Bash)، اجرا با ترمینال داخلی (خروجی، خطا، کد خروج، زمان اجرا و ورودی `stdin`)، راهنمای نصب زبان‌های نصب‌نشده و ذخیره کد به صورت فایل مستقل.
+
 ## [0.7.1] — New Minimalist Paper + Pen Brand Icon
 ### English
 - Replaced Notera icon pack (`.ico`, `32/128/256/512/1024` PNG, titlebar, splash screen, and Notera Setup UI) with the new minimalist folded-paper + fountain-pen-nib `N` brand icon.

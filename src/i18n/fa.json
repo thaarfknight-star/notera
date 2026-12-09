@@ -43,7 +43,9 @@
     "addTagPlaceholder": "+ افزودن تگ (Enter)",
     "saved": "ذخیره شد",
     "saving": "در حال ذخیره...",
-    "emptyTitle": "یک جزوه انتخاب کنید یا یادداشت جدید بسازید."
+    "emptyTitle": "یک جزوه انتخاب کنید یا یادداشت جدید بسازید.",
+    "formulaBtn": "فرمول",
+    "codeRunnerBtn": "کد / ترمینال"
   },
   "settings": {
     "title": "تنظیمات",
