@@ -2419,3 +2419,207 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
     display: none !important;
   }
 }
+
+/* === Custom Formula Categories & Pills (v0.11.0) === */
+.formula-add-cat-btn {
+  border-style: dashed !important;
+  color: var(--accent, #2563eb) !important;
+}
+.formula-tab-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-start: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.formula-tab-del:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+  opacity: 1;
+}
+.formula-newcat-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-alt, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+.formula-newcat-bar.hidden {
+  display: none;
+}
+.formula-cat-icon-select {
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface, #fff);
+  color: var(--text);
+  padding: 0 6px;
+  font-size: 14px;
+}
+.formula-tpl-wrap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+}
+.formula-tpl-wrap.custom .formula-tpl-pill {
+  border-color: var(--accent, #2563eb);
+}
+.formula-tpl-del {
+  margin-inline-start: -6px;
+  padding: 2px 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+}
+.formula-tpl-del:hover {
+  color: #ef4444;
+}
+.formula-empty-cat-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 6px 4px;
+}
+
+/* === Smart Document Import & OCR Modal + Preserved Layout Styles === */
+.modal-smart-import {
+  max-width: 600px;
+  width: min(94vw, 600px);
+}
+.smart-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 22px 16px;
+  border-radius: 12px;
+  border: 2px dashed var(--border);
+  background: var(--surface-alt, rgba(148, 163, 184, 0.06));
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.smart-dropzone:hover,
+.smart-dropzone.drag-over {
+  border-color: var(--accent, #2563eb);
+  background: rgba(37, 99, 235, 0.07);
+}
+.smart-drop-ico {
+  font-size: 28px;
+  line-height: 1;
+}
+.smart-drop-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.smart-drop-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.smart-options-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt, rgba(148, 163, 184, 0.05));
+}
+.smart-options-box.hidden,
+.smart-progress-wrap.hidden {
+  display: none;
+}
+.smart-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 6px;
+}
+.smart-radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface, transparent);
+  cursor: pointer;
+  font-size: 12.5px;
+}
+.smart-radio-card:hover {
+  border-color: var(--accent, #2563eb);
+}
+.smart-radio-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.smart-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.smart-progress-text {
+  font-size: 12px;
+  color: var(--accent, #2563eb);
+  font-weight: 600;
+}
+.smart-progress-bar {
+  height: 7px;
+  border-radius: 99px;
+  background: var(--border);
+  overflow: hidden;
+}
+.smart-progress-fill {
+  height: 100%;
+  background: var(--accent, #2563eb);
+  transition: width 0.2s ease;
+}
+
+/* Preserved DOCX tables & PDF page blocks inside editor */
+.notera-imported-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 0.95em;
+}
+.notera-imported-table th,
+.notera-imported-table td {
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  vertical-align: top;
+}
+.notera-imported-table th {
+  background: var(--surface-alt, rgba(148, 163, 184, 0.12));
+  font-weight: 700;
+}
+.notera-import-page-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--accent, #2563eb);
+  margin: 12px 0 6px;
+}
+.notera-ocr-collapse {
+  margin: 8px 0 14px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt, rgba(148, 163, 184, 0.05));
+}
+.notera-ocr-collapse summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}

@@ -1,6 +1,6 @@
 {
   "name": "notera",
-  "version": "0.10.2",
+  "version": "0.11.0",
   "private": true,
   "description": "Notera — Fast, offline-first OneNote-like lecture notes app built with Rust, Tauri v2, and plain ES modules.",
   "scripts": {

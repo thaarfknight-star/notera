@@ -1,6 +1,6 @@
 [package]
 name = "notera"
-version = "0.10.2"
+version = "0.11.0"
 description = "Notera — Lecture notes desktop & mobile app"
 authors = ["Taha Arefi"]
 edition = "2021"

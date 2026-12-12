@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.0] — Custom Formula Categories, Structural DOCX Importer & Smart PDF/Image OCR
+- **Custom Formulas & Categories in Formula Studio**: Save any LaTeX/mhchem formula with a custom title directly into any category, remove saved formulas, and create/delete your own custom categories with custom icons (persisted locally).
+- **Layout-Preserving Structural DOCX Importer (Rust OOXML)**: Upgraded `DocxImporter` to preserve headings (`H1–H3`), text alignment, RTL/Persian direction, bold/italic/underline/strike/colors, lists, full HTML tables, and embedded images (`word/media/*`).
+- **Smart Document Import & OCR Engine (Windows & Android)**: Added a unified Smart Import modal powered by **PDF.js** (geometric Y/X layout reconstruction + Exact Visual Page Cards mode) and **Tesseract.js OCR** (`fas+eng` Persian + English) for scanned PDFs and images (`.png`, `.jpg`, `.webp`, `.bmp`).
+
 ## [0.10.2] — Offline Android Python (Pyodide WASM) & 7-Tier Multi-Monitor / Mobile Responsive UI
 ### English
 - **Offline Python Execution on Android**: Integrated an isolated Web Worker running real Python 3.12 via Pyodide WebAssembly (`src/js/pyodide_runner.js`) with `stdin`, stdout/stderr capture, 15-second timeout protection, and automatic offline caching after first load.

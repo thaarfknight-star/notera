@@ -772,27 +772,18 @@ async function init() {
   dom.btnTemplates.addEventListener("click", openTemplates);
   dom.btnImportFile.addEventListener("click", async () => {
     const secId = state.activeSectionId || state.sections[0]?.id;
-    if (!secId || !isTauriRuntime()) return;
+    if (!secId) return;
     try {
-      let page = null;
-      if (IS_ANDROID) {
-        const picked = await pickFileViaWebInput();
-        if (picked) {
-          page = await invoke("import_file_bytes", {
-            sectionId: secId,
-            filename: picked.filename,
-            dataBase64: picked.dataBase64,
-          });
-        }
-      } else {
-        page = await invoke("import_file_dialog", { sectionId: secId });
-      }
-      if (page) {
-        state.pages.push(page);
-        state.expandedSections.add(secId);
-        showToast(getLang() === "fa" ? "فایل با موفقیت وارد شد" : "Document imported");
-        openPage(page.id);
-      }
+      const mod = await import("./smart_import.js");
+      mod.openSmartImportModal({
+        sectionId: secId,
+        showToast,
+        onPageCreated: (page) => {
+          state.pages.push(page);
+          state.expandedSections.add(secId);
+          openPage(page.id);
+        },
+      });
     } catch (err) {
       showToast(String(err));
     }
