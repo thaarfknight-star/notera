@@ -3,6 +3,22 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.11.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Custom Formula Library & Categories: Save any LaTeX/mhchem formula with a custom name into any discipline category, remove saved formulas, and create/delete your own custom categories with custom icons.",
+      "Layout-Preserving Structural DOCX Importer: Upgraded Rust OOXML parser preserves headings, tables, text alignment, Persian RTL, bold/italic/underline/colors, lists, and embedded images.",
+      "Smart Document Import & OCR (PDF & Images): Unified importer powered by PDF.js (geometric layout reconstruction + Exact Visual Page Cards) and Tesseract.js OCR (Persian + English) for scanned PDFs and photos."
+    ],
+    fa: [
+      "ذخیره فرمول سفارشی و ساخت دسته‌بندی دلخواه: هر فرمول LaTeX/mhchem را با نام دلخواه در هر دسته‌بندی ذخیره کنید، دسته‌بندی جدید با آیکون اختصاصی بسازید و فرمول‌های سفارشی را مدیریت کنید.",
+      "ورود ساختاری مستقیم DOCX با حفظ کامل چینش: ارتقای مبدل OOXML برای حفظ تیترها، جدول‌ها، تراز متن، راست‌به‌چپ فارسی، رنگ‌ها و تصاویر داخل فایل Word.",
+      "ورود هوشمند PDF و تصاویر با موتور OCR (فارسی + انگلیسی): پشتیبانی از حفظ چینش هندسی با PDF.js، حالت تصویر دقیق صفحات و OCR خودکار برای صفحات اسکن‌شده و عکس‌ها."
+    ]
+  },
+
+  {
     version: "0.10.2",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",

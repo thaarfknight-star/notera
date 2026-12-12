@@ -1,5 +1,7 @@
 use crate::models::Page;
+use base64::Engine as _;
 use encoding_rs::WINDOWS_1256;
+use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
 use std::path::Path;
 use zip::write::SimpleFileOptions;
@@ -264,9 +266,53 @@ impl DocumentImporter for DocxImporter {
             .read_to_string(&mut xml)
             .map_err(|e| format!("Read word/document.xml failed: {e}"))?;
 
-        let paragraphs = extract_docx_paragraphs(&xml);
-        let plain = paragraphs.join("\n");
-        let html = plain_to_html(&plain);
+        // Parse image relationships (word/_rels/document.xml.rels) & inline media as base64 data URIs
+        let mut media_map: HashMap<String, String> = HashMap::new();
+        let rel_pairs = {
+            let mut rels_xml = String::new();
+            if let Ok(mut rels_file) = archive.by_name("word/_rels/document.xml.rels") {
+                let _ = rels_file.read_to_string(&mut rels_xml);
+            }
+            if rels_xml.is_empty() {
+                Vec::new()
+            } else {
+                parse_docx_rels(&rels_xml)
+            }
+        };
+        for (rid, target) in rel_pairs {
+            let norm = target.trim_start_matches('/');
+            let zip_path = if norm.starts_with("word/") {
+                norm.to_string()
+            } else {
+                format!("word/{norm}")
+            };
+            if let Ok(mut mf) = archive.by_name(&zip_path) {
+                let mut img_bytes = Vec::new();
+                if mf.read_to_end(&mut img_bytes).is_ok()
+                    && !img_bytes.is_empty()
+                    && img_bytes.len() <= 8 * 1024 * 1024
+                {
+                    let lower = zip_path.to_ascii_lowercase();
+                    let mime = if lower.ends_with(".png") {
+                        "image/png"
+                    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+                        "image/jpeg"
+                    } else if lower.ends_with(".gif") {
+                        "image/gif"
+                    } else if lower.ends_with(".webp") {
+                        "image/webp"
+                    } else if lower.ends_with(".svg") {
+                        "image/svg+xml"
+                    } else {
+                        continue;
+                    };
+                    let b64 = base64::engine::general_purpose::STANDARD.encode(&img_bytes);
+                    media_map.insert(rid, format!("data:{mime};base64,{b64}"));
+                }
+            }
+        }
+
+        let (html, plain) = convert_docx_to_rich_html(&xml, &media_map);
         Ok(ImportedDocument {
             title: stem_title(path),
             content: plain,
@@ -606,28 +652,407 @@ fn decode_xml_entities(s: &str) -> String {
         .replace("&nbsp;", " ")
 }
 
-fn extract_docx_paragraphs(xml: &str) -> Vec<String> {
-    let mut paras = Vec::new();
-    for chunk in xml.split("</w:p>") {
-        let mut p_text = String::new();
-        let mut rest = chunk;
-        while let Some(idx) = rest.find("<w:t") {
-            let after = &rest[idx..];
-            if let Some(gt) = after.find('>') {
-                let text_start = &after[gt + 1..];
-                if let Some(end) = text_start.find("</w:t>") {
-                    p_text.push_str(&decode_xml_entities(&text_start[..end]));
-                    rest = &text_start[end + 6..];
-                    continue;
-                }
-            }
+fn xml_attr_val(tag_chunk: &str, attr_name: &str) -> Option<String> {
+    let needle = format!("{attr_name}=\"");
+    let start = tag_chunk.find(&needle)? + needle.len();
+    let end = tag_chunk[start..].find('"')?;
+    Some(tag_chunk[start..start + end].to_string())
+}
+
+fn parse_docx_rels(rels_xml: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut rest = rels_xml;
+    while let Some(idx) = rest.find("<Relationship") {
+        let after = &rest[idx..];
+        let Some(end) = after.find('>') else {
             break;
+        };
+        let tag = &after[..=end];
+        if let (Some(id), Some(target)) = (xml_attr_val(tag, "Id"), xml_attr_val(tag, "Target")) {
+            out.push((id, target));
         }
-        if !p_text.trim().is_empty() {
-            paras.push(p_text);
+        rest = &after[end + 1..];
+    }
+    out
+}
+
+fn has_xml_flag(props: &str, tag: &str) -> bool {
+    let open = format!("<{tag}");
+    let Some(pos) = props.find(&open) else {
+        return false;
+    };
+    let after = &props[pos..];
+    let Some(end) = after.find('>') else {
+        return false;
+    };
+    let el = &after[..=end];
+    if let Some(v) = xml_attr_val(el, "w:val") {
+        let low = v.to_ascii_lowercase();
+        return low != "0" && low != "false" && low != "none";
+    }
+    true
+}
+
+fn render_docx_paragraph(p_xml: &str, media_map: &HashMap<String, String>) -> (String, String) {
+    // Extract paragraph properties <w:pPr>...</w:pPr>
+    let ppr = if let Some(s) = p_xml.find("<w:pPr>") {
+        p_xml[s..]
+            .find("</w:pPr>")
+            .map(|e| &p_xml[s..s + e])
+            .unwrap_or("")
+    } else {
+        ""
+    };
+
+    let mut tag = "p";
+    if let Some(ps) = ppr.find("<w:pStyle") {
+        if let Some(val) = xml_attr_val(&ppr[ps..], "w:val") {
+            let low = val.to_ascii_lowercase();
+            if low.contains("heading1") || low == "title" || low == "1" {
+                tag = "h1";
+            } else if low.contains("heading2") || low == "subtitle" || low == "2" {
+                tag = "h2";
+            } else if low.contains("heading3") || low.contains("heading4") || low == "3" {
+                tag = "h3";
+            }
         }
     }
-    paras
+
+    let is_list = ppr.contains("<w:numPr>");
+    let is_bidi = ppr.contains("<w:bidi");
+    let align = ppr
+        .find("<w:jc")
+        .and_then(|pos| xml_attr_val(&ppr[pos..], "w:val"))
+        .and_then(|v| match v.as_str() {
+            "center" => Some("center"),
+            "right" | "end" => Some("right"),
+            "left" | "start" => Some("left"),
+            "both" | "distribute" => Some("justify"),
+            _ => None,
+        });
+
+    let mut html_inner = String::new();
+    let mut plain_inner = String::new();
+
+    // Parse runs <w:r ...>...</w:r>
+    let mut rest = p_xml;
+    while let Some(r_idx) = rest.find("<w:r") {
+        let after_tag = &rest[r_idx + 4..];
+        let next_ch = after_tag.chars().next().unwrap_or(' ');
+        if next_ch != '>' && next_ch != ' ' {
+            rest = after_tag;
+            continue;
+        }
+        let Some(gt) = after_tag.find('>') else {
+            break;
+        };
+        let run_body_start = &after_tag[gt + 1..];
+        let Some(r_end) = run_body_start.find("</w:r>") else {
+            break;
+        };
+        let run_xml = &run_body_start[..r_end];
+        rest = &run_body_start[r_end + 6..];
+
+        // Embedded images inside run (<a:blip r:embed="rId..."/>)
+        let mut img_rest = run_xml;
+        while let Some(b_idx) = img_rest.find("r:embed=\"") {
+            let tail = &img_rest[b_idx + 9..];
+            if let Some(q_end) = tail.find('"') {
+                let rid = &tail[..q_end];
+                if let Some(data_uri) = media_map.get(rid) {
+                    html_inner.push_str(&format!(
+                        "<img src=\"{data_uri}\" class=\"notera-imported-img\" style=\"max-width:100%;height:auto;border-radius:8px;margin:8px 0;display:block;\" />"
+                    ));
+                }
+                img_rest = &tail[q_end + 1..];
+            } else {
+                break;
+            }
+        }
+
+        // Run properties <w:rPr>
+        let rpr = if let Some(s) = run_xml.find("<w:rPr>") {
+            run_xml[s..]
+                .find("</w:rPr>")
+                .map(|e| &run_xml[s..s + e])
+                .unwrap_or("")
+        } else {
+            ""
+        };
+        let bold = has_xml_flag(rpr, "w:b");
+        let italic = has_xml_flag(rpr, "w:i");
+        let underline = has_xml_flag(rpr, "w:u");
+        let strike = has_xml_flag(rpr, "w:strike");
+        let color = rpr
+            .find("<w:color")
+            .and_then(|pos| xml_attr_val(&rpr[pos..], "w:val"))
+            .filter(|c| {
+                c.len() == 6
+                    && c.chars().all(|ch| ch.is_ascii_hexdigit())
+                    && !c.eq_ignore_ascii_case("000000")
+            });
+
+        let mut run_text = String::new();
+        let mut t_rest = run_xml;
+        while !t_rest.is_empty() {
+            let next_t = t_rest.find("<w:t");
+            let next_br = t_rest.find("<w:br");
+            let next_tab = t_rest.find("<w:tab");
+            let first = [next_t, next_br, next_tab].into_iter().flatten().min();
+            let Some(pos) = first else {
+                break;
+            };
+            if Some(pos) == next_t {
+                let after = &t_rest[pos + 4..];
+                let nc = after.chars().next().unwrap_or(' ');
+                if nc != '>' && nc != ' ' {
+                    t_rest = after;
+                    continue;
+                }
+                if let Some(gt2) = after.find('>') {
+                    let ts = &after[gt2 + 1..];
+                    if let Some(te) = ts.find("</w:t>") {
+                        run_text.push_str(&decode_xml_entities(&ts[..te]));
+                        t_rest = &ts[te + 6..];
+                        continue;
+                    }
+                }
+                break;
+            } else if Some(pos) == next_br {
+                run_text.push('\n');
+                t_rest = &t_rest[pos + 5..];
+            } else {
+                run_text.push('\t');
+                t_rest = &t_rest[pos + 6..];
+            }
+        }
+
+        if !run_text.is_empty() {
+            plain_inner.push_str(&run_text);
+            let mut seg = escape_html(&run_text)
+                .replace('\n', "<br>")
+                .replace('\t', "&emsp;");
+            if let Some(hex) = color {
+                seg = format!("<span style=\"color:#{hex}\">{seg}</span>");
+            }
+            if strike {
+                seg = format!("<s>{seg}</s>");
+            }
+            if underline {
+                seg = format!("<u>{seg}</u>");
+            }
+            if italic {
+                seg = format!("<em>{seg}</em>");
+            }
+            if bold {
+                seg = format!("<strong>{seg}</strong>");
+            }
+            html_inner.push_str(&seg);
+        }
+    }
+
+    if html_inner.is_empty() && plain_inner.trim().is_empty() {
+        return (String::new(), String::new());
+    }
+
+    let dir = if is_bidi {
+        "rtl"
+    } else {
+        detect_dir(&plain_inner)
+    };
+    let style_attr = match align {
+        Some(a) => format!(" style=\"text-align:{a}\" "),
+        None => " ".to_string(),
+    };
+    if is_list && tag == "p" {
+        let html =
+            format!("<p dir=\"{dir}\"{style_attr}class=\"docx-list-item\">• {html_inner}</p>");
+        (html, format!("• {plain_inner}"))
+    } else {
+        let html = format!("<{tag} dir=\"{dir}\"{style_attr}>{html_inner}</{tag}>");
+        (html, plain_inner)
+    }
+}
+
+fn render_docx_table(tbl_xml: &str, media_map: &HashMap<String, String>) -> (String, String) {
+    let mut rows_html = Vec::new();
+    let mut plain_rows = Vec::new();
+    let mut rest = tbl_xml;
+    let mut row_idx = 0usize;
+
+    while let Some(tr_s) = rest.find("<w:tr") {
+        let after = &rest[tr_s..];
+        let Some(tr_gt) = after.find('>') else {
+            break;
+        };
+        let body = &after[tr_gt + 1..];
+        let Some(tr_e) = body.find("</w:tr>") else {
+            break;
+        };
+        let tr_xml = &body[..tr_e];
+        rest = &body[tr_e + 7..];
+
+        let mut cells_html = Vec::new();
+        let mut cells_plain = Vec::new();
+        let mut c_rest = tr_xml;
+        let cell_tag = if row_idx == 0 { "th" } else { "td" };
+
+        while let Some(tc_s) = c_rest.find("<w:tc") {
+            let c_after = &c_rest[tc_s..];
+            let Some(tc_gt) = c_after.find('>') else {
+                break;
+            };
+            let c_body = &c_after[tc_gt + 1..];
+            let Some(tc_e) = c_body.find("</w:tc>") else {
+                break;
+            };
+            let tc_xml = &c_body[..tc_e];
+            c_rest = &c_body[tc_e + 7..];
+
+            let mut cell_h = Vec::new();
+            let mut cell_p = Vec::new();
+            for p_chunk in tc_xml.split("</w:p>") {
+                if let Some(p_s) = p_chunk.find("<w:p") {
+                    let (ph, pp) = render_docx_paragraph(&p_chunk[p_s..], media_map);
+                    if !ph.is_empty() {
+                        cell_h.push(ph);
+                        cell_p.push(pp);
+                    }
+                }
+            }
+            let joined_p = cell_p.join(" ");
+            let dir = detect_dir(&joined_p);
+            cells_html.push(format!(
+                "<{cell_tag} dir=\"{dir}\">{}</{cell_tag}>",
+                if cell_h.is_empty() {
+                    "&nbsp;".to_string()
+                } else {
+                    cell_h.join("")
+                }
+            ));
+            cells_plain.push(joined_p);
+        }
+
+        if !cells_html.is_empty() {
+            rows_html.push(format!("<tr>{}</tr>", cells_html.join("")));
+            plain_rows.push(cells_plain.join(" | "));
+            row_idx += 1;
+        }
+    }
+
+    if rows_html.is_empty() {
+        return (String::new(), String::new());
+    }
+    let html = format!(
+        "<table class=\"notera-imported-table\"><tbody>{}</tbody></table>",
+        rows_html.join("")
+    );
+    (html, plain_rows.join("\n"))
+}
+
+fn convert_docx_to_rich_html(xml: &str, media_map: &HashMap<String, String>) -> (String, String) {
+    let body = if let Some(bs) = xml.find("<w:body") {
+        let after = &xml[bs..];
+        if let Some(gt) = after.find('>') {
+            let inner = &after[gt + 1..];
+            if let Some(be) = inner.rfind("</w:body>") {
+                &inner[..be]
+            } else {
+                inner
+            }
+        } else {
+            xml
+        }
+    } else {
+        xml
+    };
+
+    let mut html_blocks = Vec::new();
+    let mut plain_blocks = Vec::new();
+    let mut rest = body;
+
+    while !rest.is_empty() {
+        let next_p = rest.find("<w:p").filter(|&i| {
+            let nc = rest[i + 4..].chars().next().unwrap_or(' ');
+            nc == '>' || nc == ' '
+        });
+        let next_tbl = rest.find("<w:tbl").filter(|&i| {
+            let nc = rest[i + 6..].chars().next().unwrap_or(' ');
+            nc == '>' || nc == ' '
+        });
+
+        match (next_p, next_tbl) {
+            (None, None) => break,
+            (Some(pi), None) => {
+                let after = &rest[pi..];
+                if let Some(pe) = after.find("</w:p>") {
+                    let (h, p) = render_docx_paragraph(&after[..pe], media_map);
+                    if !h.is_empty() {
+                        html_blocks.push(h);
+                        if !p.trim().is_empty() {
+                            plain_blocks.push(p);
+                        }
+                    }
+                    rest = &after[pe + 6..];
+                } else {
+                    break;
+                }
+            }
+            (None, Some(ti)) => {
+                let after = &rest[ti..];
+                if let Some(te) = after.find("</w:tbl>") {
+                    let (h, p) = render_docx_table(&after[..te], media_map);
+                    if !h.is_empty() {
+                        html_blocks.push(h);
+                        if !p.trim().is_empty() {
+                            plain_blocks.push(p);
+                        }
+                    }
+                    rest = &after[te + 8..];
+                } else {
+                    break;
+                }
+            }
+            (Some(pi), Some(ti)) => {
+                if ti < pi {
+                    let after = &rest[ti..];
+                    if let Some(te) = after.find("</w:tbl>") {
+                        let (h, p) = render_docx_table(&after[..te], media_map);
+                        if !h.is_empty() {
+                            html_blocks.push(h);
+                            if !p.trim().is_empty() {
+                                plain_blocks.push(p);
+                            }
+                        }
+                        rest = &after[te + 8..];
+                    } else {
+                        break;
+                    }
+                } else {
+                    let after = &rest[pi..];
+                    if let Some(pe) = after.find("</w:p>") {
+                        let (h, p) = render_docx_paragraph(&after[..pe], media_map);
+                        if !h.is_empty() {
+                            html_blocks.push(h);
+                            if !p.trim().is_empty() {
+                                plain_blocks.push(p);
+                            }
+                        }
+                        rest = &after[pe + 6..];
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    let html = if html_blocks.is_empty() {
+        "<p><br></p>".to_string()
+    } else {
+        html_blocks.join("\n")
+    };
+    (html, plain_blocks.join("\n"))
 }
 
 fn parse_rtf_text(bytes: &[u8]) -> String {

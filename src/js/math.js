@@ -199,8 +199,69 @@ export function validateLatex(tex) {
   return { valid: true, error: "" };
 }
 
+const CUSTOM_CATS_KEY = "notera.customFormulaCategories.v1";
+const CUSTOM_FORMULAS_KEY = "notera.customFormulas.v1";
+
+function loadCustomCategories() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_CATS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomCategories(cats) {
+  try {
+    localStorage.setItem(CUSTOM_CATS_KEY, JSON.stringify(cats));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function loadCustomFormulasMap() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_FORMULAS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCustomFormulasMap(map) {
+  try {
+    localStorage.setItem(CUSTOM_FORMULAS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getAllFormulaDisciplines() {
+  const customCats = loadCustomCategories().map((c) => ({
+    id: c.id,
+    icon: c.icon || "⭐",
+    labelFa: c.label,
+    labelEn: c.label,
+    isCustom: true,
+    templates: [],
+  }));
+  const customMap = loadCustomFormulasMap();
+  return [...FORMULA_DISCIPLINES, ...customCats].map((disc) => {
+    const extras = Array.isArray(customMap[disc.id])
+      ? customMap[disc.id].map((f) => ({ ...f, isCustom: true }))
+      : [];
+    return {
+      ...disc,
+      templates: [...disc.templates, ...extras],
+    };
+  });
+}
+
 function getDisciplineMeta(disciplineId) {
-  return FORMULA_DISCIPLINES.find((d) => d.id === disciplineId) || FORMULA_DISCIPLINES[0];
+  const all = getAllFormulaDisciplines();
+  return all.find((d) => d.id === disciplineId) || all[0];
 }
 
 export function buildFormulaBlockHtml({ tex, discipline = "math", caption = "", displayMode = true }) {
@@ -341,7 +402,7 @@ export function openMathModal(onSubmit, initial = {}) {
                   : isFa ? "استودیو فرمول‌نویسی چندرشته‌ای (LaTeX + KaTeX + mhchem)" : "Multi-Discipline Formula Studio (LaTeX + KaTeX + mhchem)"
               }</h3>
               <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
-                ${isFa ? "ریاضی، فیزیک، شیمی (\\ce{...})، معماری و حسابداری — کاملاً آفلاین" : "Math, Physics, Chemistry (\\ce{...}), Architecture & Accounting — 100% Offline"}
+                ${isFa ? "ریاضی، فیزیک، شیمی (\\ce{...})، معماری، حسابداری و دسته‌بندی‌های دلخواه شما" : "Math, Physics, Chemistry (\\ce{...}), Architecture, Accounting & your custom categories"}
               </div>
             </div>
           </div>
@@ -349,12 +410,22 @@ export function openMathModal(onSubmit, initial = {}) {
         </div>
 
         <div class="modal-body formula-studio-body">
-          <div class="formula-disc-tabs" id="formulaDiscTabs">
-            ${FORMULA_DISCIPLINES.map(
-              (d) =>
-                `<button type="button" class="formula-disc-tab ${d.id === activeDiscipline ? "active" : ""}" data-disc="${d.id}">` +
-                `<span>${d.icon}</span><span>${isFa ? d.labelFa : d.labelEn}</span></button>`
-            ).join("")}
+          <div class="formula-disc-tabs" id="formulaDiscTabs"></div>
+
+          <div class="formula-newcat-bar hidden" id="formulaNewCatBar">
+            <select id="formulaNewCatIcon" class="formula-cat-icon-select" title="${isFa ? "آیکون دسته" : "Icon"}">
+              <option value="⭐">⭐</option>
+              <option value="💻">💻</option>
+              <option value="⚡">⚡</option>
+              <option value="🧬">🧬</option>
+              <option value="📈">📈</option>
+              <option value="🛰️">🛰️</option>
+              <option value="🏗️">🏗️</option>
+              <option value="📚">📚</option>
+            </select>
+            <input id="formulaNewCatName" class="formula-caption-input" type="text" placeholder="${isFa ? "نام دسته‌بندی جدید (مثلاً: الکترونیک یا آمار)..." : "New category name (e.g. Statistics)..."}" />
+            <button type="button" class="btn-primary" id="btnSaveNewCat">${isFa ? "ساخت دسته" : "Add"}</button>
+            <button type="button" class="btn-secondary" id="btnCancelNewCat">✕</button>
           </div>
 
           <div class="formula-templates-row" id="formulaTemplatesRow"></div>
@@ -368,7 +439,7 @@ export function openMathModal(onSubmit, initial = {}) {
 
           <div class="formula-input-grid">
             <div>
-              <label class="formula-field-label">${isFa ? "عنوان کادر (اختیاری)" : "Formula Caption (optional)"}</label>
+              <label class="formula-field-label">${isFa ? "عنوان فرمول / کادر (برای ذخیره در دسته هم استفاده می‌شود)" : "Formula Name / Caption (also used when saving to category)"}</label>
               <input class="formula-caption-input" id="formulaCaptionInput" type="text" value="${escapeAttr(initialCaption)}" placeholder="${isFa ? "مثلاً: قانون دوم نیوتن یا فرمول NPV" : "e.g., Newton's 2nd Law or NPV"}" />
             </div>
             <div style="display:flex;align-items:flex-end;gap:8px;">
@@ -387,13 +458,18 @@ export function openMathModal(onSubmit, initial = {}) {
           <div class="math-preview-box" id="mathPreview" dir="ltr"></div>
         </div>
 
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" id="btnCancelMath">${isFa ? "انصراف" : "Cancel"}</button>
-          <button type="button" class="btn-primary" id="btnInsertMath">${
-            isEdit
-              ? isFa ? "ذخیره تغییرات" : "Save Formula"
-              : isFa ? "درج کادر فرمول در صفحه" : "Insert Formula Box"
-          }</button>
+        <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn-secondary" id="btnSaveFormulaToCat">
+            ★ ${isFa ? "ذخیره فرمول در این دسته" : "Save Formula to Category"}
+          </button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-secondary" id="btnCancelMath">${isFa ? "انصراف" : "Cancel"}</button>
+            <button type="button" class="btn-primary" id="btnInsertMath">${
+              isEdit
+                ? isFa ? "ذخیره تغییرات" : "Save Formula"
+                : isFa ? "درج کادر فرمول در صفحه" : "Insert Formula Box"
+            }</button>
+          </div>
         </div>
       </div>
     </div>
@@ -404,27 +480,76 @@ export function openMathModal(onSubmit, initial = {}) {
   const preview = document.getElementById("mathPreview");
   const statusLine = document.getElementById("formulaStatusLine");
   const templatesRow = document.getElementById("formulaTemplatesRow");
+  const tabsHost = document.getElementById("formulaDiscTabs");
+  const newCatBar = document.getElementById("formulaNewCatBar");
+  const newCatName = document.getElementById("formulaNewCatName");
+  const newCatIcon = document.getElementById("formulaNewCatIcon");
   let lastValidHtml = "";
+
+  const renderTabs = () => {
+    const allDiscs = getAllFormulaDisciplines();
+    if (!allDiscs.some((d) => d.id === activeDiscipline)) {
+      activeDiscipline = allDiscs[0]?.id || "math";
+    }
+    tabsHost.innerHTML =
+      allDiscs
+        .map(
+          (d) =>
+            `<button type="button" class="formula-disc-tab ${d.id === activeDiscipline ? "active" : ""}" data-disc="${escapeAttr(d.id)}">` +
+            `<span>${d.icon}</span><span>${escapeHtml(isFa ? d.labelFa : d.labelEn)}</span>` +
+            (d.isCustom
+              ? `<span class="formula-tab-del" data-del-cat="${escapeAttr(d.id)}" title="${isFa ? "حذف دسته‌بندی" : "Delete category"}">×</span>`
+              : "") +
+            `</button>`
+        )
+        .join("") +
+      `<button type="button" class="formula-disc-tab formula-add-cat-btn" id="btnToggleNewCat">+ ${isFa ? "دسته جدید" : "New Category"}</button>`;
+  };
 
   const renderTemplates = () => {
     const disc = getDisciplineMeta(activeDiscipline);
+    if (!disc.templates.length) {
+      templatesRow.innerHTML = `<span class="formula-empty-cat-hint">${
+        isFa
+          ? "هنوز فرمولی در این دسته ذخیره نشده است — فرمول خود را پایین بنویسید و روی «★ ذخیره فرمول در این دسته» کلیک کنید."
+          : "No formulas saved in this category yet — write one below and click '★ Save Formula to Category'."
+      }</span>`;
+      return;
+    }
     templatesRow.innerHTML = disc.templates
       .map(
         (tpl, i) =>
+          `<span class="formula-tpl-wrap ${tpl.isCustom ? "custom" : ""}">` +
           `<button type="button" class="formula-tpl-pill" data-tpl-idx="${i}" title="${escapeAttr(tpl.tex)}">` +
-          `${escapeHtml(isFa ? tpl.labelFa : tpl.labelEn)}</button>`
+          `${tpl.isCustom ? "★ " : ""}${escapeHtml(isFa ? tpl.labelFa : tpl.labelEn)}</button>` +
+          (tpl.isCustom
+            ? `<button type="button" class="formula-tpl-del" data-del-tpl="${escapeAttr(tpl.id)}" title="${isFa ? "حذف فرمول سفارشی" : "Remove custom formula"}">×</button>`
+            : "") +
+          `</span>`
       )
       .join("");
+
     templatesRow.querySelectorAll("[data-tpl-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tpl = disc.templates[Number(btn.dataset.tplIdx)];
         if (!tpl) return;
         input.value = tpl.tex;
-        if (!captionInput.value.trim()) {
-          captionInput.value = isFa ? tpl.labelFa : tpl.labelEn;
-        }
+        captionInput.value = isFa ? tpl.labelFa : tpl.labelEn;
         updatePreview();
         input.focus();
+      });
+    });
+
+    templatesRow.querySelectorAll("[data-del-tpl]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const delId = btn.dataset.delTpl;
+        const map = loadCustomFormulasMap();
+        if (Array.isArray(map[activeDiscipline])) {
+          map[activeDiscipline] = map[activeDiscipline].filter((f) => f.id !== delId);
+          saveCustomFormulasMap(map);
+          renderTemplates();
+        }
       });
     });
   };
@@ -464,12 +589,82 @@ export function openMathModal(onSubmit, initial = {}) {
     }
   };
 
-  document.getElementById("formulaDiscTabs").addEventListener("click", (e) => {
+  tabsHost.addEventListener("click", (e) => {
+    const delBtn = e.target.closest("[data-del-cat]");
+    if (delBtn) {
+      e.stopPropagation();
+      const catId = delBtn.dataset.delCat;
+      const cats = loadCustomCategories().filter((c) => c.id !== catId);
+      saveCustomCategories(cats);
+      const map = loadCustomFormulasMap();
+      delete map[catId];
+      saveCustomFormulasMap(map);
+      if (activeDiscipline === catId) activeDiscipline = "math";
+      renderTabs();
+      renderTemplates();
+      return;
+    }
+    if (e.target.closest("#btnToggleNewCat")) {
+      newCatBar.classList.toggle("hidden");
+      if (!newCatBar.classList.contains("hidden")) newCatName.focus();
+      return;
+    }
     const tab = e.target.closest("[data-disc]");
     if (!tab) return;
     activeDiscipline = tab.dataset.disc;
-    document.querySelectorAll(".formula-disc-tab").forEach((b) => b.classList.toggle("active", b === tab));
+    renderTabs();
     renderTemplates();
+  });
+
+  const createCategory = () => {
+    const name = newCatName.value.trim();
+    if (!name) return;
+    const id = "custom_" + Date.now().toString(36);
+    const cats = loadCustomCategories();
+    cats.push({ id, icon: newCatIcon.value || "⭐", label: name });
+    saveCustomCategories(cats);
+    activeDiscipline = id;
+    newCatName.value = "";
+    newCatBar.classList.add("hidden");
+    renderTabs();
+    renderTemplates();
+  };
+
+  document.getElementById("btnSaveNewCat").addEventListener("click", createCategory);
+  document.getElementById("btnCancelNewCat").addEventListener("click", () => newCatBar.classList.add("hidden"));
+  newCatName.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      createCategory();
+    }
+  });
+
+  document.getElementById("btnSaveFormulaToCat").addEventListener("click", () => {
+    const tex = input.value.trim();
+    if (!tex) return;
+    let label = captionInput.value.trim();
+    if (!label) {
+      label = window.prompt(
+        isFa ? "یک نام کوتاه برای ذخیره این فرمول در دسته‌بندی وارد کنید:" : "Enter a short name to save this formula:",
+        ""
+      )?.trim() || "";
+      if (!label) return;
+      captionInput.value = label;
+    }
+    const map = loadCustomFormulasMap();
+    if (!Array.isArray(map[activeDiscipline])) map[activeDiscipline] = [];
+    map[activeDiscipline].push({
+      id: "cf_" + Date.now().toString(36),
+      labelFa: label,
+      labelEn: label,
+      tex,
+    });
+    saveCustomFormulasMap(map);
+    renderTemplates();
+    statusLine.textContent = isFa
+      ? `★ فرمول «${label}» با موفقیت در این دسته‌بندی ذخیره شد!`
+      : `★ Saved "${label}" to this category!`;
+    statusLine.className = "formula-status-line ok";
   });
 
   document.getElementById("formulaSymbolsBar").addEventListener("click", (e) => {
@@ -512,6 +707,7 @@ export function openMathModal(onSubmit, initial = {}) {
     if (e.target.id === "mathBackdrop") close();
   });
 
+  renderTabs();
   renderTemplates();
   updatePreview();
   input.focus();
