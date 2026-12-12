@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.11.1] — Fix Smart PDF & Image OCR Page Creation
+- Fixed `create_page` IPC arguments (`content`, `contentHtml`) in `src/js/smart_import.js` so PDF and Image OCR imports save cleanly into Notera without errors.
+
 ## [0.11.0] — Custom Formula Categories, Structural DOCX Importer & Smart PDF/Image OCR
 - **Custom Formulas & Categories in Formula Studio**: Save any LaTeX/mhchem formula with a custom title directly into any category, remove saved formulas, and create/delete your own custom categories with custom icons (persisted locally).
 - **Layout-Preserving Structural DOCX Importer (Rust OOXML)**: Upgraded `DocxImporter` to preserve headings (`H1–H3`), text alignment, RTL/Persian direction, bold/italic/underline/strike/colors, lists, full HTML tables, and embedded images (`word/media/*`).
