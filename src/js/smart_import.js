@@ -516,33 +516,24 @@ export function openSmartImportModal({ sectionId, onPageCreated, showToast }) {
       if (ext === "pdf") {
         const res = await processPdfFile(selectedFile, { mode: pdfMode, ocrLang, includePageImage }, updateProgress);
         if (isTauriRuntime()) {
-          page = await invoke("create_page", { sectionId, title: res.title });
-          await invoke("update_page", {
-            id: page.id,
+          page = await invoke("create_page", {
+            sectionId,
             title: res.title,
-            content: res.content,
-            contentHtml: res.contentHtml,
-            tags: page.tags || [],
+            content: res.content || "",
+            contentHtml: res.contentHtml || "",
           });
-          page.content = res.content;
-          page.content_html = res.contentHtml;
         } else {
           page = { id: "local_" + Date.now(), section_id: sectionId, title: res.title, content: res.content, content_html: res.contentHtml, tags: [] };
         }
       } else if (["png", "jpg", "jpeg", "webp", "bmp"].includes(ext)) {
         const res = await processImageOcr(selectedFile, { ocrLang, includePageImage }, updateProgress);
         if (isTauriRuntime()) {
-          page = await invoke("create_page", { sectionId, title: res.title });
-          await invoke("update_page", {
-            id: page.id,
+          page = await invoke("create_page", {
+            sectionId,
             title: res.title,
-            content: res.content,
-            contentHtml: res.contentHtml,
-            tags: ["OCR"],
+            content: res.content || "",
+            contentHtml: res.contentHtml || "",
           });
-          page.content = res.content;
-          page.content_html = res.contentHtml;
-          page.tags = ["OCR"];
         } else {
           page = { id: "local_" + Date.now(), section_id: sectionId, title: res.title, content: res.content, content_html: res.contentHtml, tags: ["OCR"] };
         }
