@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="docs/media/social-preview.png" alt="Notera Preview" width="100%" />
+</p>
+
+<p align="center">
   <img src="src/assets/icons/notera-icon-256.png" alt="Notera" width="96" />
 </p>
 
