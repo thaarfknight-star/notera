@@ -74,7 +74,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             theme: "light".to_string(),
-            language: "fa".to_string(),
+            language: "en".to_string(),
             last_seen_version: String::new(),
         }
     }

@@ -1,7 +1,7 @@
 import { toPersianDigits } from "./jalali.js";
 
 const cache = new Map();
-let activeLang = "fa";
+let activeLang = "en";
 let activeDict = {};
 
 export async function loadLanguage(lang) {

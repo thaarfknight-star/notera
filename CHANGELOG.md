@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0] - 2026-12-16
+
+### Improved
+- **English Default on First Install**: First-time installs now launch in English (`en`, LTR) by default across both the frontend shell and Rust backend settings, while preserving existing user preferences and one-click Persian (`fa`, RTL) switching.
+- **UI/UX Craft & WCAG AA Contrast Polish**: Upgraded light and dark muted text contrast tokens (`--text-muted`) to WCAG AA legibility, added explicit `color-scheme` declarations, palette-matched `::selection` highlights, and fixed undefined CSS variable references on imported tables and badges.
+- **Typography, Micro-Interactions & Accessibility**: Applied `tabular-nums` to note counts, dates, and badges; refined heading tracking (`-0.015em`); added subtle tactile press feedback (`scale(0.985)`), unified `:focus-visible` keyboard focus rings, and full `prefers-reduced-motion` support.
+
 ## [0.11.1] — Fix Smart PDF & Image OCR Page Creation
 - Fixed `create_page` IPC arguments (`content`, `contentHtml`) in `src/js/smart_import.js` so PDF and Image OCR imports save cleanly into Notera without errors.
 
