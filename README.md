@@ -178,3 +178,12 @@ cargo test --workspace
 ## License
 
 MIT License — Copyright © 2026 **Taha Arefi**.
+
+---
+
+## More Open-Source Apps by Me
+
+| App | Description |
+| --- | --- |
+| **[Nodera](https://github.com/thaarfknight-star/nodera)** | Open-source 2D/3D network topology, CAD drafting & CCTV FOV planner (Visio alternative in Rust + WebGL2) |
+| **[Nexora](https://github.com/thaarfknight-star/nexora)** | Open-source floating Dynamic Island & adaptive desktop HUD for Windows 10/11 (Rust + Tauri v2) |
