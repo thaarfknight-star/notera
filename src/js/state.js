@@ -8,7 +8,7 @@ export const state = {
   tags: [],
   settings: {
     theme: localStorage.getItem("notera_theme") || "light",
-    language: localStorage.getItem("notera_lang") || "fa",
+    language: localStorage.getItem("notera_lang") || "en",
     last_seen_version: localStorage.getItem("notera_last_seen_version") || "",
   },
   appVersion: "0.9.0",

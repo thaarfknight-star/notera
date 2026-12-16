@@ -2448,7 +2448,7 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
   padding: 8px 10px;
   border-radius: 10px;
   background: var(--surface-alt, rgba(148, 163, 184, 0.08));
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   margin-bottom: 8px;
 }
 .formula-newcat-bar.hidden {
@@ -2457,7 +2457,7 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
 .formula-cat-icon-select {
   height: 34px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   background: var(--surface, #fff);
   color: var(--text);
   padding: 0 6px;
@@ -2469,7 +2469,7 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
   border-radius: 99px;
 }
 .formula-tpl-wrap.custom .formula-tpl-pill {
-  border-color: var(--accent, #2563eb);
+  border-color: var(--text-active, #4169E1);
 }
 .formula-tpl-del {
   margin-inline-start: -6px;
@@ -2510,7 +2510,7 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
 }
 .smart-dropzone:hover,
 .smart-dropzone.drag-over {
-  border-color: var(--accent, #2563eb);
+  border-color: var(--text-active, #4169E1);
   background: rgba(37, 99, 235, 0.07);
 }
 .smart-drop-ico {
@@ -2529,7 +2529,7 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
 .smart-options-box {
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   background: var(--surface-alt, rgba(148, 163, 184, 0.05));
 }
 .smart-options-box.hidden,
@@ -2548,13 +2548,13 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
   gap: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   background: var(--surface, transparent);
   cursor: pointer;
   font-size: 12.5px;
 }
 .smart-radio-card:hover {
-  border-color: var(--accent, #2563eb);
+  border-color: var(--text-active, #4169E1);
 }
 .smart-radio-desc {
   font-size: 11.5px;
@@ -2568,7 +2568,7 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
 }
 .smart-progress-text {
   font-size: 12px;
-  color: var(--accent, #2563eb);
+  color: var(--text-active, #4169E1);
   font-weight: 600;
 }
 .smart-progress-bar {
@@ -2592,7 +2592,7 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
 }
 .notera-imported-table th,
 .notera-imported-table td {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   padding: 7px 10px;
   vertical-align: top;
 }
@@ -2607,14 +2607,14 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
   padding: 2px 9px;
   border-radius: 99px;
   background: rgba(37, 99, 235, 0.12);
-  color: var(--accent, #2563eb);
+  color: var(--text-active, #4169E1);
   margin: 12px 0 6px;
 }
 .notera-ocr-collapse {
   margin: 8px 0 14px;
   padding: 8px 12px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   background: var(--surface-alt, rgba(148, 163, 184, 0.05));
 }
 .notera-ocr-collapse summary {
@@ -2622,4 +2622,62 @@ html[dir="rtl"] .notera-formula-box > .notera-resize-handle {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
+}
+
+
+/* === NOTERA v0.12.0 UI/UX CRAFT POLISH (ui-ux-pro-max + taste-skill + impeccable) === */
+::selection {
+  background: rgba(65, 105, 225, 0.24);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] ::selection {
+  background: rgba(125, 162, 255, 0.30);
+  color: #F5F7FB;
+}
+
+/* Tabular numerals for note counters, timestamps, and badges */
+.nav-count,
+.note-card-meta,
+.note-card-date,
+.word-count,
+.save-indicator,
+.notera-import-page-badge,
+time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp heading typography */
+h1, h2, h3, .note-card-title, .splash-title {
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Unified focus-visible keyboard rings */
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Tactile micro-interactions */
+button:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
