@@ -14,6 +14,7 @@ TAG = os.environ.get("TAG", "")
 REQUIRE_SIG = os.environ.get("REQUIRE_UPDATER_SIGNATURE", "0") == "1"
 UA = "Notera-Release-Publisher"
 
+
 def gh_api(method, path, payload=None, content_type="application/json", raw_bytes=None):
     url = path if path.startswith("https://") else f"https://api.github.com{path}"
     data = raw_bytes if raw_bytes is not None else (json.dumps(payload).encode("utf-8") if payload is not None else None)
@@ -32,23 +33,89 @@ def gh_api(method, path, payload=None, content_type="application/json", raw_byte
         body = r.read().decode("utf-8")
         return json.loads(body) if body else {}
 
+
+def _unescape_js_string(s: str) -> str:
+    return (
+        s.replace('\\"', '"')
+        .replace("\\'", "'")
+        .replace("\\n", " ")
+        .replace("\\\\", "\\")
+        .strip()
+    )
+
+
+def _extract_js_string_array(array_body: str) -> list[str]:
+    items = []
+    for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'', array_body):
+        val = m.group(1) if m.group(1) is not None else m.group(2)
+        cleaned = _unescape_js_string(val)
+        if cleaned:
+            items.append(cleaned)
+    return items
+
+
+def _extract_from_changelog_md(version: str) -> list[str]:
+    md_path = Path("CHANGELOG.md")
+    if not md_path.exists():
+        return []
+    src = md_path.read_text(encoding="utf-8")
+    m = re.search(
+        rf"^##\s+\[?v?{re.escape(version)}\]?.*$([\s\S]*?)(?=^##\s+|\Z)",
+        src,
+        re.MULTILINE,
+    )
+    if not m:
+        return []
+    bullets = []
+    for line in m.group(1).splitlines():
+        t = line.strip()
+        if t.startswith(("- ", "* ")):
+            item = t[2:].strip()
+            if item:
+                bullets.append(item)
+    return bullets
+
+
 def extract_changelog_bullets(version: str):
     cl_path = Path("src/js/changelog.js")
-    if not cl_path.exists():
-        return [f"Notera v{version} release."], [f"نسخه v{version} برنامه Notera منتشر شد."]
-    src = cl_path.read_text(encoding="utf-8")
-    m = re.search(rf'version:\s*"{re.escape(version)}"[\s\S]*?en:\s*\[([\s\S]*?)\],\s*fa:\s*\[([\s\S]*?)\]', src)
-    if not m:
-        return [f"Notera v{version} release."], [f"نسخه v{version} برنامه Notera منتشر شد."]
-    en_items = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
-    fa_items = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2))
-    return en_items or [f"Notera v{version} release."], fa_items or [f"نسخه v{version} برنامه Notera منتشر شد."]
+    if cl_path.exists():
+        src = cl_path.read_text(encoding="utf-8")
+        # Locate the specific release block for `version`
+        block_re = re.compile(
+            rf'version:\s*["\']{re.escape(version)}["\'][\s\S]*?en:\s*\[([\s\S]*?)\]\s*,\s*fa:\s*\[([\s\S]*?)\]',
+            re.MULTILINE,
+        )
+        m = block_re.search(src)
+        if m:
+            en_items = _extract_js_string_array(m.group(1))
+            fa_items = _extract_js_string_array(m.group(2))
+            if en_items or fa_items:
+                return (
+                    en_items or [f"Notera v{version} release."],
+                    fa_items or en_items or [f"نسخه v{version} برنامه Notera منتشر شد."],
+                )
+
+    md_bullets = _extract_from_changelog_md(version)
+    if md_bullets:
+        return md_bullets, md_bullets
+
+    return [f"Notera v{version} release."], [f"نسخه v{version} برنامه Notera منتشر شد."]
+
+
+def build_bilingual_notes_md(en_bullets: list[str], fa_bullets: list[str]) -> str:
+    # Use `## EN` and `## FA` markers so BOTH legacy (<= v0.12.0) and new (>= v0.12.1)
+    # Notera pre-update modals parse localized bullets cleanly before downloading.
+    en_block = "## EN\n" + "\n".join(f"- {b}" for b in en_bullets)
+    fa_block = "## FA\n" + "\n".join(f"- {b}" for b in fa_bullets)
+    return f"{en_block}\n\n{fa_block}"
+
 
 def upload_asset(rel_id: int, upload_base: str, existing_assets: list, name: str, data: bytes, content_type: str):
     for a in existing_assets:
         if a["name"] == name:
             gh_api("DELETE", f"/repos/{OWNER_REPO}/releases/assets/{a['id']}")
     return gh_api("POST", f"{upload_base}?name={name}", content_type=content_type, raw_bytes=data)
+
 
 def main() -> int:
     if not TAG or not TOKEN:
@@ -73,7 +140,7 @@ def main() -> int:
         return 1
 
     en_bullets, fa_bullets = extract_changelog_bullets(version)
-    notes_md = "### English\n" + "\n".join(f"- {b}" for b in en_bullets) + "\n\n### فارسی\n" + "\n".join(f"- {b}" for b in fa_bullets)
+    notes_md = build_bilingual_notes_md(en_bullets, fa_bullets)
 
     releases = gh_api("GET", f"/repos/{OWNER_REPO}/releases?per_page=20")
     rel = next((r for r in releases if r.get("tag_name") == TAG), None)
@@ -144,8 +211,9 @@ def main() -> int:
     }
     upload_asset(rel_id, upload_base, assets, "update-feed.json", json.dumps(feed_json, indent=2, ensure_ascii=False).encode("utf-8"), "application/json")
 
-    print(f"Published Notera {TAG} | asset={exe_path.name} ({exe_path.stat().st_size} bytes) | sig_len={len(signature)} | sha256={sha256}")
+    print(f"Published Notera {TAG} | asset={exe_path.name} ({exe_path.stat().st_size} bytes) | sig_len={len(signature)} | sha256={sha256} | notes_en={len(en_bullets)} | notes_fa={len(fa_bullets)}")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

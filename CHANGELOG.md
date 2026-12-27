@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.1] - 2026-12-27
+### Fixed
+- **Persian PDF & OCR Text Layout**: Rewrote geometric PDF text reconstruction in `smart_import.js` to join intra-word Persian glyphs without stray letter spaces, normalize Arabic Presentation Forms (`NFKC`, `ي`→`ی`, `ك`→`ک`), preserve mixed RTL/LTR runs (`CBR`, `VBR`, numbers), and merge soft-wrapped lines into clean paragraphs.
+- **100% Editable Imports Across All Modes & Formats**: Every imported PDF (Smart Hybrid, Exact Visual, Full OCR), DOCX, MD, HTML, TXT, RTF, and image is now immediately editable in the editor; Visual mode renders open editable text below each page card and `RichEditor.load()` strips stray `contenteditable="false"` / `readonly` locks from imported HTML.
+- **Pre-Update Bilingual Changelog**: Aligned `publish.py` (`## EN` / `## FA`) and `updater.js` parsing and backfilled `changelog.js` so full localized release notes display cleanly before installing an update.
+
 ## [0.12.0] - 2026-12-16
 
 ### Improved

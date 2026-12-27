@@ -33,6 +33,7 @@ export class RichEditor {
     } else {
       this.el.innerHTML = `<p dir="${fallbackDir}"><br></p>`;
     }
+    this.ensureImportedEditable();
     this.syncCheckboxesFromAttr();
     this.applyAutoBidi();
     this.onHydrate?.();
@@ -92,6 +93,23 @@ export class RichEditor {
     const r = this.toolbar.querySelector('[data-cmd="redo"]');
     if (u) u.disabled = this.historyIdx <= 0;
     if (r) r.disabled = this.historyIdx >= this.history.length - 1;
+  }
+
+  ensureImportedEditable() {
+    this.el.querySelectorAll('[contenteditable="false"]').forEach((node) => {
+      if (
+        node.matches(".notera-code-runner, .notera-formula-box, .notera-resize-handle") ||
+        node.closest(".notera-code-runner, .notera-formula-box")
+      ) {
+        return;
+      }
+      node.removeAttribute("contenteditable");
+    });
+    this.el.querySelectorAll("[readonly]").forEach((node) => {
+      if (!node.closest(".notera-code-runner, .notera-formula-box")) {
+        node.removeAttribute("readonly");
+      }
+    });
   }
 
   applyAutoBidi() {

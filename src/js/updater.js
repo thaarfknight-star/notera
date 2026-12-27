@@ -4,6 +4,14 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 let unlistenProgress = null;
 
+function escapeHtml(str) {
+  return String(str || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
 export async function openUpdaterFlow(onToast) {
   try {
     const result = await invoke("check_updates");
@@ -17,33 +25,50 @@ export async function openUpdaterFlow(onToast) {
   }
 }
 
-function extractLocalizedNotes(body) {
-  if (!body) return [];
-  const lang = getLang();
-  const marker = lang === "fa" ? "## FA" : "## EN";
-  if (body.includes("## FA") || body.includes("## EN")) {
-    const idx = body.indexOf(marker);
-    if (idx !== -1) {
-      const rest = body.slice(idx + marker.length);
-      const nextHeader = rest.indexOf("\n## ");
-      const slice = nextHeader === -1 ? rest : rest.slice(0, nextHeader);
-      return slice
-        .split(/\r?\n/)
-        .map((l) => l.replace(/^[-*•]\s*/, "").trim())
-        .filter(Boolean);
-    }
+export function extractLocalizedNotes(body, lang = getLang()) {
+  if (!body || !String(body).trim()) return [];
+  const raw = String(body).replace(/\r\n/g, "\n");
+
+  // 1. HTML comment language blocks: <!-- lang:fa --> / <!-- lang:en -->
+  const commentRe = new RegExp(
+    `<!--\\s*lang:${lang}\\s*-->([\\s\\S]*?)(?=<!--\\s*lang:(?:en|fa)\\s*-->|$)`,
+    "i"
+  );
+  const commentMatch = raw.match(commentRe);
+
+  // 2. Markdown heading language blocks: ## FA / ## EN / ### فارسی / ### English
+  const headingLabel = lang === "fa" ? "(?:fa|فارسی)" : "(?:en|english)";
+  const otherLabel = lang === "fa" ? "(?:en|english)" : "(?:fa|فارسی)";
+  const headingRe = new RegExp(
+    `^#{2,3}\\s+${headingLabel}\\s*\\n([\\s\\S]*?)(?=^#{2,3}\\s+${otherLabel}\\s*(?:\\n|$)|(?![\\s\\S]))`,
+    "im"
+  );
+  const headingMatch = raw.match(headingRe);
+
+  const section = (commentMatch?.[1] || headingMatch?.[1] || raw).trim();
+  const lines = [];
+  for (const line of section.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    // Skip raw markdown heading markers (e.g. ### English, ## FA)
+    if (/^#{1,6}\s+/.test(trimmed)) continue;
+    if (/^<!--.*-->$/.test(trimmed)) continue;
+    const cleaned = trimmed.replace(/^[-*•]\s*/, "").trim();
+    if (cleaned) lines.push(cleaned);
   }
-  return body
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^[-*•]\s*/, "").trim())
-    .filter(Boolean);
+  return lines;
 }
 
 function renderUpdateModal(info, onToast) {
   const modalRoot = document.getElementById("modalRoot");
   const lang = getLang();
-  const notes = extractLocalizedNotes(info.body);
+  const notes = extractLocalizedNotes(info.body, lang);
   const verLabel = `v${formatNumber(info.latest_version || "")}`;
+  const fallbackNote =
+    lang === "fa"
+      ? `بهبود عملکرد، پایداری و رفع اشکالات در نسخه ${verLabel}.`
+      : `Performance improvements, stability polish, and bug fixes in ${verLabel}.`;
+  const displayNotes = notes.length ? notes : [fallbackNote];
 
   modalRoot.innerHTML = `
     <div class="modal-backdrop" id="updaterBackdrop">
@@ -55,7 +80,7 @@ function renderUpdateModal(info, onToast) {
         <div class="modal-body">
           <div class="changelog-version-badge">${verLabel}</div>
           <ul class="changelog-list">
-            ${notes.map((n) => `<li>${n}</li>`).join("")}
+            ${displayNotes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}
           </ul>
           <div id="updaterProgressWrap" class="hidden" style="margin-top:16px;">
             <div class="settings-desc" id="updaterProgressText">${t("settings.downloading")}</div>
