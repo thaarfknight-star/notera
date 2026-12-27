@@ -3,6 +3,45 @@ import { getLang, t, formatNumber } from "./i18n.js";
 
 export const RELEASES = [
   {
+    version: "0.12.1",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Fixed Persian PDF & OCR Text Layout: Rewrote geometric PDF text reconstruction to join intra-word Persian glyphs without stray letter spaces, normalize Arabic Presentation Forms, preserve mixed RTL/LTR runs (like CBR/VBR and numbers), and merge soft-wrapped lines into clean paragraphs.",
+      "100% Directly Editable Imports Across All Modes & Formats: Every imported PDF (Smart Hybrid, Exact Visual, and Full OCR), DOCX, MD, HTML, TXT, RTF, and OCR image is now immediately editable in the editor — Visual mode displays open editable text right below each page card, and stray read-only locks are stripped on load.",
+      "Pre-Update Bilingual Changelog: The update modal now displays the complete localized list of new features and fixes before you click Download & Install."
+    ],
+    fa: [
+      "رفع کامل بهم‌ریختگی و فاصله‌افتادن بین حروف فارسی در ورود هوشمند PDF و OCR: بازنویسی الگوریتم چیدمان هندسی برای اتصال صحیح حروف فارسی، نرمال‌سازی کاراکترها، حفظ ترتیب صحیح کلمات انگلیسی/اعداد در متن فارسی و ادغام خودکار خطوط شکسته به پاراگراف‌های مرتب.",
+      "قابل ویرایش بودن ۱۰۰٪ همه فایل‌های واردشده در تمام حالت‌ها: تمام فایل‌های PDF (در حالت‌های هوشمند، تصویری و OCR کامل)، DOCX، MD، HTML، TXT، RTF و تصاویر از لحظه ورود مستقیماً در ویرایشگر قابل ادیت هستند و متن قابل ویرایش زیر کارت صفحات بصری به‌صورت باز نمایش داده می‌شود.",
+      "نمایش کامل تغییرات نسخه قبل از آپدیت: از این پس فهرست کامل ویژگی‌ها و رفع باگ‌های نسخه جدید پیش از زدن دکمه دانلود و نصب در پنجره به‌روزرسانی نمایش داده می‌شود."
+    ]
+  },
+  {
+    version: "0.12.0",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "UI/UX Craft Polish: Refined typography, tabular numerals for counters/timestamps, crisp selection styling, and visual polish across light and dark themes.",
+      "Unified Release & Updater Pipeline: Signed Windows setup builds with verified SHA-256 checksums and automated update feed publishing."
+    ],
+    fa: [
+      "بهبود ظرافت رابط کاربری (UI/UX): ارتقای تایپوگرافی، اعداد هم‌عرض برای شمارنده‌ها و تاریخ‌ها و صیقل بصری در تم روشن و تاریک.",
+      "یکپارچه‌سازی پایپ‌لاین انتشار و آپدیتر: ساخت نصاب امضاشده ویندوز با بررسی SHA-256 و انتشار خودکار فید به‌روزرسانی."
+    ]
+  },
+  {
+    version: "0.11.1",
+    dateEn: "December 2026",
+    dateFa: "آذر ۱۴۰۵",
+    en: [
+      "Fixed Smart Import create_page payload compatibility so PDF, OCR, and DOCX imports create notes reliably without missing-field errors."
+    ],
+    fa: [
+      "رفع خطای create_page هنگام ورود هوشمند فایل‌های PDF، OCR و DOCX."
+    ]
+  },
+  {
     version: "0.11.0",
     dateEn: "December 2026",
     dateFa: "آذر ۱۴۰۵",
